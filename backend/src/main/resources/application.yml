@@ -1,0 +1,25 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ecof-os-api
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+ecof:
+  security:
+    jwt-secret: ${ECOF_JWT_SECRET:ecof-2027-dev-jwt-secret-key-please-override-in-production-32bytes-min}
+    jwt-expiration-ms: 86400000
+    cors-allowed-origins: ${ECOF_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

@@ -1,0 +1,23 @@
+# ECOF-2027 Code Ownership Boundaries (1 Frontend + 3 Full Backend)
+
+# Docs & Root Infra
+* @chstrg2208 @Kian1011-C @duykhoiSD @Tindo39851
+
+# Member 1: Full Frontend (React 19 + Tailwind CSS v4)
+/frontend/ @chstrg2208
+
+# Member 2 (BE 1): Core IAM, Maker-Checker Governance, Store/POS & Supply Chain
+/backend/src/main/java/com/ecof/os/iam/ @Kian1011-C
+/backend/src/main/java/com/ecof/os/governance/ @Kian1011-C
+/backend/src/main/java/com/ecof/os/store/ @Kian1011-C
+/backend/src/main/java/com/ecof/os/supply/ @Kian1011-C
+
+# Member 3 (BE 2): FinTech P&L Waterfall, Ownership Ledger, Vesting & PayOS
+/backend/src/main/java/com/ecof/os/pnl/ @duykhoiSD
+/backend/src/main/java/com/ecof/os/ownership/ @duykhoiSD
+/backend/src/main/java/com/ecof/os/payment/ @duykhoiSD
+
+# Member 4 (BE 3): Academy, Career Ladder, Cell Replication & AI Advisor
+/backend/src/main/java/com/ecof/os/academy/ @Tindo39851
+/backend/src/main/java/com/ecof/os/replication/ @Tindo39851
+/backend/src/main/java/com/ecof/os/advisor/ @Tindo39851
