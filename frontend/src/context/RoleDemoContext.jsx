@@ -8,7 +8,8 @@ export const DEMO_PROFILES = [
     careerLevel: 'Area Development Partner',
     storeCode: 'M1-HCM-001',
     baseSalaryVnd: 0,
-    equityPct: 60,
+    canApproveGovernance: true,
+    canSignOffAcademy: true,
   },
   {
     key: 'STORE_MP',
@@ -17,7 +18,8 @@ export const DEMO_PROFILES = [
     careerLevel: 'Store Managing Partner',
     storeCode: 'M1-HCM-001',
     baseSalaryVnd: 8000000,
-    equityPct: 20,
+    canApproveGovernance: false,
+    canSignOffAcademy: true,
   },
   {
     key: 'BARISTA_PARTNER',
@@ -26,7 +28,18 @@ export const DEMO_PROFILES = [
     careerLevel: 'Barista Partner',
     storeCode: 'M1-HCM-001',
     baseSalaryVnd: 6000000,
-    equityPct: 15,
+    canApproveGovernance: false,
+    canSignOffAcademy: false,
+  },
+  {
+    key: 'ASSOCIATE',
+    fullName: 'Lê Ngọc Lan',
+    roleLabel: 'Associate (Học việc)',
+    careerLevel: 'Associate',
+    storeCode: 'M1-HCM-001',
+    baseSalaryVnd: 5000000,
+    canApproveGovernance: false,
+    canSignOffAcademy: false,
   },
 ];
 
@@ -34,10 +47,20 @@ const RoleDemoContext = createContext(null);
 
 export function RoleDemoProvider({ children }) {
   const [activeKey, setActiveKey] = useState('HOLDING_ADMIN');
+  const [activeStoreCode, setActiveStoreCode] = useState('M1-HCM-001');
   const activeProfile = DEMO_PROFILES.find((p) => p.key === activeKey) || DEMO_PROFILES[0];
 
   return (
-    <RoleDemoContext.Provider value={{ activeKey, setActiveKey, activeProfile, profiles: DEMO_PROFILES }}>
+    <RoleDemoContext.Provider
+      value={{
+        activeKey,
+        setActiveKey,
+        activeProfile,
+        profiles: DEMO_PROFILES,
+        activeStoreCode,
+        setActiveStoreCode,
+      }}
+    >
       {children}
     </RoleDemoContext.Provider>
   );

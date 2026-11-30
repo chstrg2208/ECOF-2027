@@ -1,78 +1,172 @@
-const CAREER_TIERS = [
-  { step: 1, title: 'Associate', time: '0–3 tháng', detail: 'Học việc, nhận lương cứng & đánh giá năng lực' },
-  { step: 2, title: 'Certified Barista', time: '3–6 tháng', detail: 'Đạt chứng nhận nội bộ, thưởng hiệu suất' },
-  { step: 3, title: 'Barista Partner', time: '6–18 tháng', detail: 'Mở Ví cổ phần, tích lũy vốn cùng cửa hàng' },
-  { step: 4, title: 'Store Managing Partner', time: '18–30 tháng', detail: 'Quản lý P&L, nhân sự, sở hữu đến 20%' },
-  { step: 5, title: 'Franchise Partner', time: '30–48 tháng', detail: 'Hỗ trợ đồng đầu tư mở cửa hàng mới' },
-  { step: 6, title: 'Area Development Partner', time: 'Sau 48 tháng', detail: 'Phát triển cụm cửa hàng & đào tạo kế cận' },
-];
+import { useState } from 'react';
+import { ArrowUpRight, CheckCircle2, Lock, Unlock } from 'lucide-react';
+import { ACADEMY_COMPETENCIES, CAREER_LEVELS } from '../data/ecofSeedData';
+import { useRoleDemo } from '../context/RoleDemoContext';
+import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
 
-const COMPETENCIES = [
-  '1. Kỹ năng pha chế',
-  '2. Trải nghiệm khách hàng',
-  '3. Vận hành & tồn kho',
-  '4. Hiểu biết tài chính',
-  '5. Quyền & nghĩa vụ sở hữu',
-  '6. Quản lý nhân sự',
-  '7. Marketing địa phương',
-  '8. Quản lý & phát triển nhượng quyền',
-];
-
-const CELL_COLUMNS = [
-  { stage: '1. Cửa hàng Mẹ đạt chuẩn lãi', cards: ['M1-HCM-001 (100 ly/ngày, lãi 10,66 tr/tháng)'] },
-  { stage: '2. Đã có Người kế nhiệm đạt chuẩn', cards: ['Trần Nhật Minh — Đủ 8/8 năng lực Academy'] },
-  { stage: '3. Thẩm định Điểm mở mới', cards: ['Mặt bằng Quận 3 (Ước tính > 85 ly/ngày)'] },
-  { stage: '4. Kích hoạt Nhân bản & Thưởng Đào tạo', cards: ['Chỉ mở khóa thưởng khi CẢ 2 xe đạt KPI thực tế'] },
+const CELL_STAGES = [
+  { key: 'MOTHER_STORE_CHECK', label: '1. Kiểm tra Lãi Cửa Hàng Mẹ' },
+  { key: 'SITE_UNDERWRITING', label: '2. Thẩm định Điểm Mở Mới' },
+  { key: 'POST_SPLIT_KPI_TRACKING', label: '3. Theo dõi Vận hành 2 Xe' },
+  { key: 'COMPLETED', label: '4. Đạt Chuẩn & Mở Khóa Thưởng' },
 ];
 
 export default function AcademyAndCellPage() {
+  const { activeProfile } = useRoleDemo();
+  const { staffAcademy, cellReplications, toggleCompetencySignOff, promoteStaffTier, advanceCellStage } = useEcofWorkspace();
+
+  const [tab, setTab] = useState('academy');
+  const [selectedStaffId, setSelectedStaffId] = useState(staffAcademy[0]?.id || 'staff-lan');
+  const [toast, setToast] = useState(null);
+
+  const selectedStaff = staffAcademy.find((s) => s.id === selectedStaffId) || staffAcademy[0];
+  const score = selectedStaff.signedOff.filter(Boolean).length;
+  const currentTier = CAREER_LEVELS.find((c) => c.code === selectedStaff.tierCode) || CAREER_LEVELS[0];
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold">Ownership Academy & Nhân Bản Cửa Hàng (Cell Replication)</h1>
-        <p className="text-sm text-stone-500">
-          Thăng cấp theo năng lực thực tế & hiệu quả vận hành — không tự động theo thâm niên, không trả thưởng theo đầu người.
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold">Luồng 4: Academy 8 Năng Lực, 6 Bậc & Nhân Bản Tế Bào (Mục 7, 10, 11)</h1>
+          <p className="text-sm text-stone-500">
+            Thăng cấp phi tự động theo năng lực thực tế; thưởng đào tạo chỉ mở khóa khi cả Cửa hàng Mẹ và Cửa hàng Mới đạt KPI (chống đa cấp).
+          </p>
+        </div>
+        <div className="flex rounded-lg border border-stone-200 bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setTab('academy')}
+            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold ${tab === 'academy' ? 'bg-stone-900 text-white' : 'text-stone-600'}`}
+          >
+            Academy & Thăng Cấp 6 Bậc
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('cell')}
+            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold ${tab === 'cell' ? 'bg-stone-900 text-white' : 'text-stone-600'}`}
+          >
+            Kanban Nhân Bản Cửa Hàng
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-6">
-        {CAREER_TIERS.map((tier) => (
-          <div key={tier.step} className="rounded-xl border border-stone-200 bg-white p-3.5">
-            <div className="text-xs font-bold text-amber-700">Bậc {tier.step} • {tier.time}</div>
-            <div className="mt-1 text-sm font-bold">{tier.title}</div>
-            <p className="mt-1 text-xs text-stone-600">{tier.detail}</p>
+      {toast && (
+        <div className={`rounded-xl border px-4 py-3 text-sm ${toast.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900'}`}>
+          {toast.message}
+        </div>
+      )}
+
+      {tab === 'academy' ? (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+            {CAREER_LEVELS.map((tier) => {
+              const active = tier.code === selectedStaff.tierCode;
+              return (
+                <div
+                  key={tier.code}
+                  className={`rounded-xl border p-3.5 ${active ? 'border-amber-600 bg-amber-50' : 'border-stone-200 bg-white'}`}
+                >
+                  <div className="text-[11px] font-bold text-amber-700">Bậc {tier.order} • {tier.timeRange}</div>
+                  <div className="mt-1 text-sm font-bold">{tier.title}</div>
+                  <p className="mt-1 text-xs text-stone-600">{tier.detail}</p>
+                </div>
+              );
+            })}
           </div>
-        ))}
-      </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-sm font-bold">8 Nhóm Năng Lực Bắt Buộc (Mục 11)</h2>
-        <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-4">
-          {COMPETENCIES.map((c) => (
-            <div key={c} className="rounded-lg border border-stone-100 bg-stone-50 px-3 py-2 text-xs font-medium">
-              {c}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-sm font-bold">Kanban Quy Trình Nhân Bản Tế Bào (Cell Replication — Mục 10)</h2>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-4">
-          {CELL_COLUMNS.map((col) => (
-            <div key={col.stage} className="rounded-lg bg-stone-100 p-3">
-              <div className="text-xs font-bold text-stone-700">{col.stage}</div>
-              <div className="mt-2 space-y-2">
-                {col.cards.map((card) => (
-                  <div key={card} className="rounded-md border border-stone-200 bg-white p-2.5 text-xs shadow-xs">
-                    {card}
-                  </div>
-                ))}
+          <div className="rounded-xl border border-stone-200 bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-semibold text-stone-500">Chọn nhân sự đánh giá:</span>
+                <select
+                  value={selectedStaff.id}
+                  onChange={(e) => setSelectedStaffId(e.target.value)}
+                  className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-semibold"
+                >
+                  {staffAcademy.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.fullName} ({st.signedOff.filter(Boolean).length}/8)
+                    </option>
+                  ))}
+                </select>
+                <span className="rounded bg-stone-100 px-2.5 py-1 text-xs font-medium">
+                  Cấp hiện tại: <strong>{currentTier.title}</strong>
+                </span>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setToast(promoteStaffTier(selectedStaff.id, activeProfile))}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+              >
+                <ArrowUpRight className="h-4 w-4" /> Xét Thăng Cấp ({score}/8 năng lực)
+              </button>
             </div>
-          ))}
+
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4">
+              {ACADEMY_COMPETENCIES.map((label, idx) => {
+                const passed = selectedStaff.signedOff[idx];
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setToast(toggleCompetencySignOff(selectedStaff.id, idx, activeProfile))}
+                    className={`flex items-center justify-between rounded-lg border px-3.5 py-3 text-left text-xs font-semibold transition ${
+                      passed ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-stone-200 bg-stone-50 text-stone-600 hover:border-amber-400'
+                    }`}
+                  >
+                    <span>{label}</span>
+                    {passed ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <Lock className="h-3.5 w-3.5 shrink-0 text-stone-400" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+          {CELL_STAGES.map((col) => {
+            const cards = cellReplications.filter((c) => c.stage === col.key);
+            return (
+              <div key={col.key} className="rounded-xl bg-stone-100 p-3.5">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-xs font-bold text-stone-800">{col.label}</span>
+                  <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[10px] font-bold">{cards.length}</span>
+                </div>
+                <div className="space-y-3">
+                  {cards.map((card) => (
+                    <div key={card.id} className="rounded-lg border border-stone-200 bg-white p-3.5 shadow-xs">
+                      <div className="text-sm font-bold text-stone-900">{card.title}</div>
+                      <div className="mt-1 text-xs text-stone-600">Mentor: {card.mentorName}</div>
+                      <div className="text-xs text-stone-600">Kế nhiệm: <strong>{card.successorName}</strong></div>
+                      <div className="mt-2 flex items-center gap-1.5 text-[11px]">
+                        {card.mentorBonusUnlocked ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">
+                            <Unlock className="h-3 w-3" /> Đã mở thưởng Đào tạo
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
+                            <Lock className="h-3 w-3" /> Khóa thưởng (chờ KPI 2 xe)
+                          </span>
+                        )}
+                      </div>
+                      {card.stage !== 'COMPLETED' && (
+                        <button
+                          type="button"
+                          onClick={() => setToast(advanceCellStage(card.id, activeProfile))}
+                          className="mt-3 w-full rounded-md bg-stone-900 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
+                        >
+                          Chuyển Bước Tiếp Theo
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
