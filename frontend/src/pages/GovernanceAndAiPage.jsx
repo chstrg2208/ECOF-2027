@@ -1,46 +1,58 @@
 import { useState } from 'react';
-import { Bot, Check, ShieldAlert, ShieldCheck, X } from 'lucide-react';
+import { Bot, Check, Eye, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import SavedViewTabs from '../components/SavedViewTabs';
+import SlideOverDrawer from '../components/SlideOverDrawer';
 
 export default function GovernanceAndAiPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
   const { stores, inventory, approvals, auditLogs, decideApproval, restockFromHolding } = useEcofWorkspace();
 
-  const [tab, setTab] = useState('governance');
+  const [view, setView] = useState('pending');
+  const [search, setSearch] = useState('');
+  const [drawerTicket, setDrawerTicket] = useState(null);
   const [toast, setToast] = useState(null);
 
   const activeStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
-  const lowStockItems = inventory.filter((i) => i.stockQty <= i.minAlertQty * 1.6);
-  const forecastedCups = Math.max(70, Math.round((activeStore.accumulatedCups / 26) * 1.12));
+  const lowStockItems = inventory.filter((i) => i.stockQty <= i.minAlertQty);
+  const forecastedCups = Math.max(70, Math.round(activeStore.avgCupsPerDay * 1.12));
+
+  const q = search.trim().toLowerCase();
+  const filteredApprovals = approvals.filter((a) => {
+    const matchText = !q || `${a.code} ${a.storeCode} ${a.title} ${a.makerName} ${a.evidenceRef}`.toLowerCase().includes(q);
+    if (!matchText) return false;
+    if (view === 'pending') return a.status === 'PENDING';
+    if (view === 'approved') return a.status === 'APPROVED';
+    return true;
+  });
+
+  const filteredLogs = auditLogs.filter((l) => !q || `${l.actor} ${l.action} ${l.evidenceRef}`.toLowerCase().includes(q));
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">Luồng 5: Trung Tâm Phê Duyệt Maker–Checker & AI Advisor (Mục 12)</h1>
-          <p className="text-sm text-stone-500">
-            Người đề xuất không thể tự duyệt; mọi thay đổi vốn và chia lời lưu Audit Log bất biến. AI chỉ tham mưu Read-Only.
-          </p>
-        </div>
-        <div className="flex rounded-lg border border-stone-200 bg-white p-1">
-          <button
-            type="button"
-            onClick={() => setTab('governance')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold ${tab === 'governance' ? 'bg-stone-900 text-white' : 'text-stone-600'}`}
-          >
-            Phê Duyệt & Audit Log
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('ai')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold ${tab === 'ai' ? 'bg-stone-900 text-white' : 'text-stone-600'}`}
-          >
-            AI Business Advisor
-          </button>
-        </div>
+      <div>
+        <h1 className="text-xl font-bold text-slate-900">Phê Duyệt Maker–Checker, Kiểm Toán & AI Business Advisor</h1>
+        <p className="mt-0.5 text-sm text-slate-500">
+          Mọi thay đổi vốn và chia lợi nhuận bắt buộc đính kèm chứng từ & người duyệt khác người tạo. AI chỉ tham mưu Read-Only (Mục 12).
+        </p>
       </div>
+
+      <SavedViewTabs
+        views={[
+          { key: 'pending', label: 'Chờ Phê Duyệt', count: approvals.filter((a) => a.status === 'PENDING').length },
+          { key: 'all', label: 'Tất Cả Hồ Sơ', count: approvals.length },
+          { key: 'approved', label: 'Đã Duyệt', count: approvals.filter((a) => a.status === 'APPROVED').length },
+          { key: 'audit', label: 'Nhật Ký Kiểm Toán Hash', count: auditLogs.length },
+          { key: 'ai', label: 'AI Business Advisor' },
+        ]}
+        activeView={view}
+        onSelectView={setView}
+        searchValue={view === 'ai' ? null : search}
+        onSearchChange={view === 'ai' ? null : setSearch}
+        searchPlaceholder="Tìm theo mã TK-2601, cửa hàng, Maker, chứng từ..."
+      />
 
       {toast && (
         <div className={`rounded-xl border px-4 py-3 text-sm ${toast.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900'}`}>
@@ -48,128 +60,133 @@ export default function GovernanceAndAiPage() {
         </div>
       )}
 
-      {tab === 'governance' ? (
-        <div className="space-y-5">
-          <div className="space-y-3">
-            {approvals.map((item) => {
-              const isSelfMaker = item.makerKey === activeProfile.key;
-              const isPending = item.status === 'PENDING';
-              return (
-                <div key={item.id} className="rounded-xl border border-stone-200 bg-white p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="rounded bg-stone-900 px-2 py-0.5 text-[10px] font-bold text-amber-400">{item.storeCode}</span>
-                        <span className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-700">{item.requestType}</span>
-                        <span
-                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                            item.status === 'APPROVED'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : item.status === 'REJECTED'
-                                ? 'bg-rose-100 text-rose-800'
-                                : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </div>
-                      <h3 className="mt-2 text-base font-bold text-stone-900">{item.title}</h3>
-                      <p className="mt-1 text-xs text-stone-600">{item.summary}</p>
-                      <div className="mt-2 text-xs text-stone-500">
-                        Maker: <strong>{item.makerName}</strong> • Chứng từ: <span className="font-mono text-stone-800">{item.evidenceRef}</span> • {item.createdAt}
-                      </div>
-                    </div>
-
-                    {isPending && (
-                      <div className="flex flex-col items-end gap-2">
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setToast(decideApproval(item.id, 'APPROVED', activeProfile))}
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
-                          >
-                            <Check className="h-3.5 w-3.5" /> Phê Duyệt & Ghi Sổ
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setToast(decideApproval(item.id, 'REJECTED', activeProfile))}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                          >
-                            <X className="h-3.5 w-3.5" /> Từ Chối
-                          </button>
+      {(view === 'pending' || view === 'all' || view === 'approved') && (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
+              <tr>
+                <th className="px-4 py-3">Mã & Cửa hàng</th>
+                <th className="px-4 py-3">Nội dung đề xuất</th>
+                <th className="px-4 py-3">Maker & Chứng từ</th>
+                <th className="px-4 py-3">Trạng thái</th>
+                <th className="px-4 py-3 text-right">Xử lý</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredApprovals.map((item) => {
+                const isSelf = item.makerKey === activeProfile.key;
+                const isPending = item.status === 'PENDING';
+                return (
+                  <tr key={item.id} onClick={() => setDrawerTicket(item)} className="cursor-pointer hover:bg-sky-50/40">
+                    <td className="px-4 py-3">
+                      <div className="font-mono font-bold text-sky-700">{item.code}</div>
+                      <div className="font-semibold text-slate-700">{item.storeCode}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-slate-900">{item.title}</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">{item.summary}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-slate-800">{item.makerName}</div>
+                      <div className="font-mono text-[11px] text-slate-500">{item.evidenceRef}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          item.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : item.status === 'REJECTED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                      {isPending ? (
+                        <div className="inline-flex flex-col items-end gap-1">
+                          <div className="inline-flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setToast(decideApproval(item.id, 'APPROVED', activeProfile))}
+                              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                            >
+                              <Check className="h-3 w-3" /> Duyệt
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setToast(decideApproval(item.id, 'REJECTED', activeProfile))}
+                              className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                            >
+                              <X className="h-3 w-3" /> Từ chối
+                            </button>
+                          </div>
+                          {isSelf && <span className="text-[10px] text-amber-700">Chặn tự duyệt (Maker == Checker)</span>}
                         </div>
-                        {isSelfMaker && (
-                          <span className="text-[11px] font-medium text-amber-700">
-                            Bạn chính là Maker — hãy đổi sang vai Holding Admin ở thanh trên để kiểm tra nút Phê duyệt.
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                      ) : (
+                        <button type="button" onClick={() => setDrawerTicket(item)} className="rounded p-1 text-slate-400 hover:text-sky-700">
+                          <Eye className="h-4 w-4" />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-          <div className="rounded-xl border border-stone-200 bg-white p-5">
-            <h2 className="flex items-center gap-2 text-sm font-bold">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" /> Nhật Ký Kiểm Toán Bất Biến (Immutable Audit Log)
-            </h2>
-            <div className="mt-3 space-y-2">
-              {auditLogs.map((log) => (
-                <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-stone-50 px-3.5 py-2.5 text-xs">
-                  <div>
-                    <span className="font-mono text-stone-400">{log.timestamp}</span> • <strong>{log.actor}</strong>: {log.action}
-                  </div>
-                  <span className="rounded bg-stone-200 px-2 py-0.5 font-mono text-[10px] text-stone-700">
-                    {log.evidenceRef} | {log.hash}
-                  </span>
+      {view === 'audit' && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" /> Nhật Ký Kiểm Toán Bất Biến ({filteredLogs.length})
+          </h2>
+          <div className="space-y-2">
+            {filteredLogs.map((log) => (
+              <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-xs">
+                <div>
+                  <span className="font-mono text-slate-400">{log.timestamp}</span> · <strong>{log.actor}</strong>: {log.action}
                 </div>
-              ))}
-            </div>
+                <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] text-slate-700">{log.evidenceRef} | {log.hash}</span>
+              </div>
+            ))}
           </div>
         </div>
-      ) : (
+      )}
+
+      {view === 'ai' && (
         <div className="space-y-4">
           <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
             <span>
-              <strong>Chốt chặn AI Read-Only (Mục 12):</strong> AI Business Advisor chỉ đọc dữ liệu POS/Kho để dự báo nhu cầu, đề xuất nhập hàng và lịch ca — tuyệt đối không tự ghi sổ cổ phần hay chia lợi nhuận.
+              <strong>Chốt chặn AI Read-Only (Mục 12):</strong> AI Business Advisor chỉ đọc dữ liệu POS/Kho để dự báo nhu cầu, gợi ý nhập kho và ca làm — không có quyền tự ý thay đổi tỷ lệ vốn hay phân phối lợi nhuận.
             </span>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="rounded-xl border border-stone-200 bg-white p-5">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase text-amber-700">
-                <Bot className="h-4 w-4" /> Dự báo Nhu cầu Tuần Tới ({activeStore.code})
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-sky-700">
+                <Bot className="h-4 w-4" /> Dự báo nhu cầu tuần tới ({activeStore.code})
               </div>
-              <div className="mt-2 text-2xl font-bold">{forecastedCups} ly / ngày</div>
-              <p className="mt-1 text-xs text-stone-600">
-                Cao hơn mốc hòa vốn (62 ly/ngày) +{forecastedCups - 62} ly. Dự kiến doanh thu tăng ~12% vào khung giờ sáng 07:00–10:30.
-              </p>
+              <div className="num mt-2 text-2xl font-bold text-slate-900">{forecastedCups} ly / ngày</div>
+              <p className="mt-1 text-xs text-slate-600">Cao hơn mốc hòa vốn 62 ly/ngày (+{forecastedCups - 62} ly). Khung giờ cao điểm: 07:00–10:30.</p>
             </div>
-
-            <div className="rounded-xl border border-stone-200 bg-white p-5">
-              <div className="text-xs font-bold uppercase text-amber-700">Đề Xuất Lịch Làm Việc</div>
-              <div className="mt-2 text-2xl font-bold">2 Barista ca sáng</div>
-              <p className="mt-1 text-xs text-stone-600">
-                Khuyến nghị bố trí 2 nhân sự khung 06:30–10:30 và 1 nhân sự ca chiều để giữ chi phí nhân sự trong ngưỡng {formatVnd(activeStore.laborCostVnd)}/tháng.
-              </p>
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="text-xs font-bold text-sky-700">Gợi ý xếp lịch ca làm việc</div>
+              <div className="mt-2 text-2xl font-bold text-slate-900">2 Barista ca sáng</div>
+              <p className="mt-1 text-xs text-slate-600">Giữ tổng quỹ lương trong mức {formatVnd(activeStore.laborCostVnd)}/tháng.</p>
             </div>
-
-            <div className="rounded-xl border border-stone-200 bg-white p-5">
-              <div className="text-xs font-bold uppercase text-amber-700">Đề Xuất Nhập Kho Nguyên Liệu</div>
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="text-xs font-bold text-sky-700">Đề xuất nhập kho ({lowStockItems.length} SKU thấp)</div>
               <div className="mt-2 space-y-2">
                 {lowStockItems.length === 0 ? (
-                  <p className="text-xs text-emerald-700">Kho hiện tại đủ đáp ứng 5 ngày bán tiếp theo.</p>
+                  <p className="text-xs text-emerald-700">Tồn kho hiện tại an toàn cho 5 ngày tới.</p>
                 ) : (
                   lowStockItems.map((inv) => (
                     <div key={inv.id} className="flex items-center justify-between text-xs">
-                      <span>{inv.name} (còn {inv.stockQty} {inv.unit})</span>
+                      <span>{inv.name} ({inv.stockQty} {inv.unit})</span>
                       <button
                         type="button"
-                        onClick={() => setToast(restockFromHolding(inv.id, 1, `${activeProfile.fullName} (Theo gợi ý AI)`))}
-                        className="rounded bg-amber-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-amber-500"
+                        onClick={() => setToast(restockFromHolding(inv.id, 1, `${activeProfile.fullName} (Theo AI)`))}
+                        className="rounded bg-[#0A1628] px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
                       >
                         Nhập +1 gói
                       </button>
@@ -181,6 +198,26 @@ export default function GovernanceAndAiPage() {
           </div>
         </div>
       )}
+
+      <SlideOverDrawer
+        open={Boolean(drawerTicket)}
+        onClose={() => setDrawerTicket(null)}
+        title={drawerTicket ? `${drawerTicket.code} — ${drawerTicket.title}` : ''}
+        subtitle={drawerTicket ? `Cửa hàng ${drawerTicket.storeCode} · Tạo lúc ${drawerTicket.createdAt}` : ''}
+        badge={drawerTicket?.status}
+        entityKey={drawerTicket?.id || ''}
+        summaryText={drawerTicket?.summary}
+        fields={
+          drawerTicket
+            ? [
+                { label: 'Loại hồ sơ', value: drawerTicket.requestType },
+                { label: 'Người đề xuất (Maker)', value: drawerTicket.makerName },
+                { label: 'Mã chứng từ đính kèm', value: drawerTicket.evidenceRef },
+                { label: 'Người phê duyệt (Checker)', value: drawerTicket.checkerName || 'Chờ Holding Admin' },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

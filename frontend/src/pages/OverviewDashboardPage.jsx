@@ -1,132 +1,245 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Building2, Coffee, GraduationCap, PieChart, ShieldCheck, Store, TrendingUp } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Building2, CheckCircle2, Eye, Plus, ShieldCheck } from 'lucide-react';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import SavedViewTabs from '../components/SavedViewTabs';
+import SlideOverDrawer from '../components/SlideOverDrawer';
 
-const ROADMAP_PHASES = [
-  { period: 'Tháng 1–6', target: '3 cửa hàng', focus: 'Kiểm chứng Unit Economics (62 ly/ngày) & SOP xe M1' },
-  { period: 'Tháng 7–12', target: '10 cửa hàng', focus: 'Thử nghiệm chia lợi nhuận & đào tạo Managing Partner' },
-  { period: 'Tháng 13–24', target: '30 cửa hàng', focus: 'Pháp nhân đồng sở hữu & nhượng quyền nội bộ' },
-  { period: 'Tháng 25–36', target: '100 cửa hàng', focus: 'Mở rộng theo cụm (Area Development Partner)' },
-];
+const FORMAT_LABELS = { M1_CART: 'M1 Xe Cà Phê', M2_KIOSK: 'M2 Micro Kiosk', M3_STORE: 'M3 Community Store' };
 
 export default function OverviewDashboardPage() {
-  const { activeProfile, activeStoreCode } = useRoleDemo();
-  const { stores, capTables, approvals, cellReplications } = useEcofWorkspace();
+  const { setActiveStoreCode } = useRoleDemo();
+  const { stores, approvals, inventory, cellReplications } = useEcofWorkspace();
 
-  const activeStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
-  const pendingApprovals = approvals.filter((a) => a.status === 'PENDING').length;
-  const activeAccounts = capTables[activeStoreCode] || [];
-  const myEquity = activeAccounts.find((a) => a.userKey === activeProfile.key);
+  const [view, setView] = useState('all');
+  const [search, setSearch] = useState('');
+  const [drawerStore, setDrawerStore] = useState(null);
 
-  const flowSteps = [
-    { step: 'Bước 1', title: 'Bán hàng POS Lite & Trừ Kho BOM', metric: `Ca mở: ${activeStore.openShiftCups} ly`, to: '/pos-supply', icon: Store },
-    { step: 'Bước 2', title: 'Chốt Sổ P&L & Thác Chia 30/70', metric: `Lũy kế: ${formatVnd(activeStore.accumulatedRevenueVnd)}`, to: '/pnl-waterfall', icon: TrendingUp },
-    { step: 'Bước 3', title: 'Ví Cổ Phần & Tích Lũy Vốn 60/20/15/5', metric: `Vốn của bạn: ${myEquity ? myEquity.vestedPercentage : 0}%`, to: '/ownership', icon: PieChart },
-    { step: 'Bước 4', title: 'Academy 8 Năng Lực & Nhân Bản Xe', metric: `${cellReplications.length} hồ sơ mở điểm`, to: '/academy-cell', icon: GraduationCap },
-    { step: 'Bước 5', title: 'Duyệt Maker–Checker & AI Advisor', metric: `${pendingApprovals} hồ sơ chờ duyệt`, to: '/governance-ai', icon: ShieldCheck },
+  const filteredStores = stores.filter((s) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch = !q || `${s.code} ${s.name} ${s.district} ${s.managerName}`.toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+    if (view === 'm1') return s.storeFormat === 'M1_CART';
+    if (view === 'coowned') return s.legalStage === 'CO_OWNED_ENTITY';
+    if (view === 'alert') return s.avgCupsPerDay < 62;
+    return true;
+  });
+
+  const totalRevenue = stores.reduce((sum, s) => sum + s.accumulatedRevenueVnd, 0);
+  const totalReserve = stores.reduce((sum, s) => sum + s.reserveFundBalanceVnd, 0);
+  const pendingApprovals = approvals.filter((a) => a.status === 'PENDING');
+  const lowStockCount = inventory.filter((i) => i.stockQty <= i.minAlertQty).length;
+
+  const views = [
+    { key: 'all', label: 'Tất Cả Cửa Hàng', count: stores.length },
+    { key: 'm1', label: 'Xe Cà Phê M1', count: stores.filter((s) => s.storeFormat === 'M1_CART').length },
+    { key: 'coowned', label: 'Pháp Nhân Đồng Sở Hữu', count: stores.filter((s) => s.legalStage === 'CO_OWNED_ENTITY').length },
+    { key: 'alert', label: 'Dưới Hòa Vốn (<62 ly)', count: stores.filter((s) => s.avgCupsPerDay < 62).length },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-gradient-to-r from-[#1C1917] to-[#292524] p-6 text-white">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-            Góc nhìn hiện tại: {activeProfile.fullName} • {activeProfile.roleLabel}
-          </div>
-          <h1 className="mt-1 text-2xl font-bold">ECOF OS — Nhượng Quyền Đồng Sở Hữu Cùng Nhân Viên</h1>
-          <p className="mt-1 max-w-2xl text-sm text-stone-300">
-            Bấm trực tiếp theo 5 bước luồng nghiệp vụ bên dưới để trải nghiệm dòng chảy xuyên suốt từ bán từng ly cà phê đến tích lũy cổ phần và nhân bản cửa hàng.
+          <h1 className="text-xl font-bold text-slate-900">Tổng Quan Chuỗi Nhượng Quyền Đồng Sở Hữu</h1>
+          <p className="mt-0.5 text-sm text-slate-500">
+            Theo dõi doanh thu, điểm hòa vốn 62 ly/ngày, quỹ dự phòng 30% và tiến độ nhân bản tế bào trên toàn hệ thống.
           </p>
         </div>
-        <Link
-          to="/pos-supply"
-          className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-500"
-        >
-          Bắt Đầu Từ Luồng Bán Hàng POS <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-        <div className="rounded-xl border border-stone-200 bg-white p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-stone-500">
-            <span>Cửa hàng đang theo dõi</span>
-            <Coffee className="h-4 w-4 text-amber-600" />
-          </div>
-          <div className="mt-2 text-lg font-bold">{activeStore.code}</div>
-          <div className="mt-0.5 text-xs text-stone-500">Dự phòng 30%: {formatVnd(activeStore.reserveFundBalanceVnd)}</div>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-stone-500">
-            <span>Lương cứng (Độc lập với Lãi/Lỗ)</span>
-            <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          </div>
-          <div className="mt-2 text-lg font-bold text-emerald-700">
-            {activeProfile.baseSalaryVnd > 0 ? formatVnd(activeProfile.baseSalaryVnd) : 'Cấp Holding'}
-          </div>
-          <div className="mt-0.5 text-xs text-stone-500">Không bắt buộc góp vốn để làm việc</div>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-stone-500">
-            <span>Tỷ lệ Vested / Unvested của bạn</span>
-            <Building2 className="h-4 w-4 text-amber-600" />
-          </div>
-          <div className="mt-2 text-lg font-bold">
-            {myEquity ? `${myEquity.vestedPercentage}% / ${myEquity.unvestedPercentage}%` : '0% (Chưa mở ví)'}
-          </div>
-          <div className="mt-0.5 text-xs text-stone-500">Cấp bậc: {activeProfile.careerLevel}</div>
-        </div>
-        <div className="rounded-xl border border-stone-200 bg-white p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-stone-500">
-            <span>Hồ sơ chờ duyệt Maker–Checker</span>
-            <ShieldCheck className="h-4 w-4 text-rose-600" />
-          </div>
-          <div className="mt-2 text-lg font-bold text-rose-600">{pendingApprovals} hồ sơ</div>
-          <div className="mt-0.5 text-xs text-stone-500">Người tạo không thể tự phê duyệt</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/pos-supply"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Plus className="h-3.5 w-3.5" /> Mở Ca POS
+          </Link>
+          <Link
+            to="/pnl-waterfall"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1628] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            Chốt Kỳ P&L Tháng <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-base font-bold">5 Luồng Tương Tác Chính Để Demo & Giao Việc Cho 3 Backend</h2>
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-5">
-          {flowSteps.map((f) => {
-            const Icon = f.icon;
-            return (
-              <Link
-                key={f.to}
-                to={f.to}
-                className="group flex flex-col justify-between rounded-xl border border-stone-200 bg-stone-50 p-4 transition hover:border-amber-500 hover:bg-amber-50/40"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="rounded bg-stone-900 px-2 py-0.5 text-[10px] font-bold text-amber-400">{f.step}</span>
-                    <Icon className="h-4 w-4 text-amber-700" />
-                  </div>
-                  <div className="mt-2.5 text-sm font-bold text-stone-900 group-hover:text-amber-800">{f.title}</div>
-                </div>
-                <div className="mt-3 flex items-center justify-between border-t border-stone-200 pt-2 text-xs font-medium text-stone-600">
-                  <span>{f.metric}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-amber-600" />
-                </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="text-xs font-medium text-slate-500">Tổng Doanh Thu Chuỗi (Tháng)</div>
+          <div className="num mt-1.5 text-xl font-bold text-slate-900">{formatVnd(totalRevenue)}</div>
+          <div className="mt-1 text-xs text-emerald-700">{stores.length} điểm bán hoạt động (M1/M2/M3)</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="text-xs font-medium text-slate-500">Tổng Quỹ Dự Phòng 30% Tại Xe</div>
+          <div className="num mt-1.5 text-xl font-bold text-slate-900">{formatVnd(totalReserve)}</div>
+          <div className="mt-1 text-xs text-slate-500">Tái đầu tư & bù đắp tháng doanh thu thấp</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="text-xs font-medium text-slate-500">Hồ Sơ Chờ Duyệt Maker–Checker</div>
+          <div className="num mt-1.5 text-xl font-bold text-amber-700">{pendingApprovals.length} hồ sơ</div>
+          <div className="mt-1 text-xs text-slate-500">{lowStockCount} nguyên liệu cần nhập kho Holding</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="text-xs font-medium text-slate-500">Pipeline Nhân Bản Cửa Hàng</div>
+          <div className="num mt-1.5 text-xl font-bold text-sky-700">{cellReplications.length} dự án</div>
+          <div className="mt-1 text-xs text-slate-500">Mục tiêu Giai đoạn 2: 30 cửa hàng</div>
+        </div>
+      </div>
+
+      <SavedViewTabs
+        views={views}
+        activeView={view}
+        onSelectView={setView}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Tìm theo mã (M1-HCM-001), tên xe, quận, Managing Partner..."
+      />
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white xl:col-span-2">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Mã & Điểm Bán</th>
+                  <th className="px-3 py-3">Loại</th>
+                  <th className="px-3 py-3">Quản Lý</th>
+                  <th className="px-3 py-3 text-right">Ly/Ngày</th>
+                  <th className="px-3 py-3 text-right">Doanh Thu Tháng</th>
+                  <th className="px-3 py-3">Trạng Thái</th>
+                  <th className="px-3 py-3 text-right">Xem</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredStores.map((s) => {
+                  const aboveBreakEven = s.avgCupsPerDay >= 62;
+                  return (
+                    <tr
+                      key={s.code}
+                      onClick={() => setDrawerStore(s)}
+                      className="cursor-pointer transition hover:bg-sky-50/50"
+                    >
+                      <td className="px-4 py-3">
+                        <div className="font-mono text-[11px] font-bold text-sky-700">{s.code}</div>
+                        <div className="font-semibold text-slate-900">{s.name}</div>
+                        <div className="text-[11px] text-slate-500">{s.district}</div>
+                      </td>
+                      <td className="px-3 py-3 text-slate-600">{FORMAT_LABELS[s.storeFormat]}</td>
+                      <td className="px-3 py-3 font-medium text-slate-800">{s.managerName}</td>
+                      <td className="px-3 py-3 text-right font-bold">
+                        <span className={aboveBreakEven ? 'text-slate-900' : 'text-rose-600'}>{s.avgCupsPerDay}</span>
+                      </td>
+                      <td className="px-3 py-3 text-right font-semibold text-slate-900">{formatVnd(s.accumulatedRevenueVnd)}</td>
+                      <td className="px-3 py-3">
+                        {aboveBreakEven ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                            <CheckCircle2 className="h-3 w-3" /> Vượt hòa vốn
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                            <AlertTriangle className="h-3 w-3" /> Bảo vệ lương
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveStoreCode(s.code);
+                            setDrawerStore(s);
+                          }}
+                          aria-label={`Xem chi tiết ${s.code}`}
+                          className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-sky-700"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                <ShieldCheck className="h-4 w-4 text-sky-600" /> Hàng Đợi Chờ Duyệt ({pendingApprovals.length})
+              </h2>
+              <Link to="/governance-ai" className="text-xs font-semibold text-sky-700 hover:underline">
+                Mở tất cả
               </Link>
-            );
-          })}
+            </div>
+            <div className="mt-3 space-y-2.5">
+              {pendingApprovals.slice(0, 4).map((a) => (
+                <Link
+                  key={a.id}
+                  to="/governance-ai"
+                  className="block rounded-lg border border-slate-100 bg-slate-50 p-3 transition hover:border-sky-300 hover:bg-white"
+                >
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-mono font-bold text-sky-700">{a.code} · {a.storeCode}</span>
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">PENDING</span>
+                  </div>
+                  <div className="mt-1 text-xs font-semibold text-slate-900">{a.title}</div>
+                  <div className="mt-0.5 text-[11px] text-slate-500">Maker: {a.makerName}</div>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+              <Building2 className="h-4 w-4 text-slate-600" /> Lộ Trình Mở Rộng 36 Tháng
+            </h2>
+            <div className="mt-3 space-y-2.5 text-xs">
+              {[
+                ['Tháng 1–6 (Kiểm chứng Unit Economics)', '3 / 3 xe', 100],
+                ['Tháng 7–12 (Thử nghiệm Đồng sở hữu)', '12 / 10 xe', 100],
+                ['Tháng 13–24 (Nhượng quyền nội bộ)', '12 / 30 xe', 40],
+                ['Tháng 25–36 (Mở rộng theo cụm)', '12 / 100 xe', 12],
+              ].map(([label, ratio, pct]) => (
+                <div key={label}>
+                  <div className="flex justify-between font-medium text-slate-700">
+                    <span>{label}</span>
+                    <strong className="num text-slate-900">{ratio}</strong>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-sky-600" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
-        <h2 className="text-base font-bold">Lộ Trình Mở Rộng 36 Tháng & KPI Mục Tiêu (Mục 14)</h2>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-4">
-          {ROADMAP_PHASES.map((p) => (
-            <div key={p.period} className="rounded-lg border border-stone-100 bg-stone-50 p-3.5">
-              <div className="text-xs font-bold text-amber-700">{p.period}</div>
-              <div className="mt-0.5 text-base font-bold">{p.target}</div>
-              <p className="mt-1 text-xs text-stone-600">{p.focus}</p>
-            </div>
-          ))}
-        </div>
-      </div>
+      <SlideOverDrawer
+        open={Boolean(drawerStore)}
+        onClose={() => setDrawerStore(null)}
+        title={drawerStore ? `${drawerStore.code} — ${drawerStore.name}` : ''}
+        subtitle={drawerStore ? `${drawerStore.district} · Quản lý: ${drawerStore.managerName}` : ''}
+        badge={drawerStore?.legalStage === 'CO_OWNED_ENTITY' ? 'Đồng sở hữu' : 'Pilot chia lời'}
+        entityKey={drawerStore?.code || ''}
+        summaryText="Bấm tab Dòng Hoạt Động hoặc Ghi Chú để xem nhật ký chốt ca, kiểm toán và thêm ghi chú vận hành trực tiếp cho cửa hàng này."
+        fields={
+          drawerStore
+            ? [
+                { label: 'Loại hình cửa hàng', value: FORMAT_LABELS[drawerStore.storeFormat] },
+                { label: 'Vốn đầu tư ban đầu', value: formatVnd(drawerStore.investedCapitalVnd) },
+                { label: 'Định giá hiện tại', value: formatVnd(drawerStore.currentValuationVnd) },
+                { label: 'Quỹ dự phòng 30%', value: formatVnd(drawerStore.reserveFundBalanceVnd) },
+                { label: 'Sản lượng trung bình', value: `${drawerStore.avgCupsPerDay} ly/ngày (Hòa vốn: 62)` },
+                { label: 'Doanh thu lũy kế tháng', value: formatVnd(drawerStore.accumulatedRevenueVnd) },
+                { label: 'Quỹ lương cố định', value: formatVnd(drawerStore.laborCostVnd) },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

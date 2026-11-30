@@ -1,98 +1,36 @@
 export const INITIAL_STORES = [
-  {
-    id: '22222222-2222-2222-2222-222222222201',
-    code: 'M1-HCM-001',
-    name: 'Xe Cà Phê ECOF Nguyễn Huệ',
-    storeFormat: 'M1_CART',
-    legalStage: 'CO_OWNED_ENTITY',
-    investedCapitalVnd: 60000000,
-    currentValuationVnd: 60000000,
-    reserveFundBalanceVnd: 6400000,
-    laborCostVnd: 12000000,
-    fixedOperatingCostVnd: 9000000,
-    accumulatedRevenueVnd: 52800000,
-    accumulatedCups: 2400,
-    openShiftCups: 42,
-    openShiftRevenueVnd: 924000,
-    openShiftCogsVnd: 323400,
-  },
-  {
-    id: '22222222-2222-2222-2222-222222222202',
-    code: 'M2-HCM-002',
-    name: 'Kiosk ECOF Bách Khoa',
-    storeFormat: 'M2_KIOSK',
-    legalStage: 'PROFIT_SHARING_PILOT',
-    investedCapitalVnd: 150000000,
-    currentValuationVnd: 150000000,
-    reserveFundBalanceVnd: 12500000,
-    laborCostVnd: 22000000,
-    fixedOperatingCostVnd: 18000000,
-    accumulatedRevenueVnd: 84000000,
-    accumulatedCups: 3500,
-    openShiftCups: 35,
-    openShiftRevenueVnd: 840000,
-    openShiftCogsVnd: 294000,
-  },
-  {
-    id: '22222222-2222-2222-2222-222222222203',
-    code: 'M3-HCM-003',
-    name: 'Cửa Hàng Cộng Đồng ECOF Thảo Điền',
-    storeFormat: 'M3_STORE',
-    legalStage: 'CO_OWNED_ENTITY',
-    investedCapitalVnd: 450000000,
-    currentValuationVnd: 480000000,
-    reserveFundBalanceVnd: 38000000,
-    laborCostVnd: 45000000,
-    fixedOperatingCostVnd: 52000000,
-    accumulatedRevenueVnd: 192000000,
-    accumulatedCups: 6800,
-    openShiftCups: 64,
-    openShiftRevenueVnd: 1728000,
-    openShiftCogsVnd: 604800,
-  },
+  { id: '22222222-2222-2222-2222-222222222201', code: 'M1-HCM-001', name: 'Xe Cà Phê ECOF Nguyễn Huệ', district: 'Quận 1, TP.HCM', managerName: 'Nguyễn Hoàng Nam', storeFormat: 'M1_CART', legalStage: 'CO_OWNED_ENTITY', avgCupsPerDay: 100, investedCapitalVnd: 60000000, currentValuationVnd: 64000000, reserveFundBalanceVnd: 6400000, laborCostVnd: 12000000, fixedOperatingCostVnd: 9000000, accumulatedRevenueVnd: 57200000, accumulatedCups: 2600, openShiftCups: 42, openShiftRevenueVnd: 924000, openShiftCogsVnd: 323400 },
+  { id: '22222222-2222-2222-2222-222222222202', code: 'M2-HCM-002', name: 'Kiosk ECOF Bách Khoa', district: 'Quận 10, TP.HCM', managerName: 'Nguyễn Hoàng Nam', storeFormat: 'M2_KIOSK', legalStage: 'PROFIT_SHARING_PILOT', avgCupsPerDay: 135, investedCapitalVnd: 150000000, currentValuationVnd: 158000000, reserveFundBalanceVnd: 12500000, laborCostVnd: 22000000, fixedOperatingCostVnd: 18000000, accumulatedRevenueVnd: 84240000, accumulatedCups: 3510, openShiftCups: 58, openShiftRevenueVnd: 1392000, openShiftCogsVnd: 487200 },
+  { id: '22222222-2222-2222-2222-222222222203', code: 'M3-HCM-003', name: 'Community Store Thảo Điền', district: 'TP. Thủ Đức', managerName: 'Đặng Minh Triết', storeFormat: 'M3_STORE', legalStage: 'CO_OWNED_ENTITY', avgCupsPerDay: 165, investedCapitalVnd: 450000000, currentValuationVnd: 495000000, reserveFundBalanceVnd: 38000000, laborCostVnd: 45000000, fixedOperatingCostVnd: 52000000, accumulatedRevenueVnd: 145860000, accumulatedCups: 4290, openShiftCups: 74, openShiftRevenueVnd: 2516000, openShiftCogsVnd: 880600 },
+  { id: 's-004', code: 'M1-HCM-004', name: 'Xe ECOF Hàm Nghi Financial', district: 'Quận 1, TP.HCM', managerName: 'Trần Nhật Minh', storeFormat: 'M1_CART', legalStage: 'CO_OWNED_ENTITY', avgCupsPerDay: 112, investedCapitalVnd: 60000000, currentValuationVnd: 68000000, reserveFundBalanceVnd: 7850000, laborCostVnd: 12000000, fixedOperatingCostVnd: 9200000, accumulatedRevenueVnd: 64064000, accumulatedCups: 2912, openShiftCups: 51, openShiftRevenueVnd: 1122000, openShiftCogsVnd: 392700 },
+  { id: 's-005', code: 'M1-HCM-005', name: 'Xe ECOF Etown Cộng Hòa', district: 'Q. Tân Bình, TP.HCM', managerName: 'Võ Thị Thu Hà', storeFormat: 'M1_CART', legalStage: 'CO_OWNED_ENTITY', avgCupsPerDay: 94, investedCapitalVnd: 55000000, currentValuationVnd: 58000000, reserveFundBalanceVnd: 4900000, laborCostVnd: 11500000, fixedOperatingCostVnd: 8500000, accumulatedRevenueVnd: 53768000, accumulatedCups: 2444, openShiftCups: 39, openShiftRevenueVnd: 858000, openShiftCogsVnd: 300300 },
+  { id: 's-006', code: 'M1-HCM-006', name: 'Xe ECOF Công Viên Gia Định', district: 'Q. Phú Nhuận, TP.HCM', managerName: 'Phạm Quốc Bảo', storeFormat: 'M1_CART', legalStage: 'PROFIT_SHARING_PILOT', avgCupsPerDay: 48, investedCapitalVnd: 52000000, currentValuationVnd: 52000000, reserveFundBalanceVnd: 1200000, laborCostVnd: 12000000, fixedOperatingCostVnd: 9000000, accumulatedRevenueVnd: 27456000, accumulatedCups: 1248, openShiftCups: 19, openShiftRevenueVnd: 418000, openShiftCogsVnd: 146300 },
+  { id: 's-007', code: 'M2-HCM-007', name: 'Kiosk ECOF Phú Mỹ Hưng', district: 'Quận 7, TP.HCM', managerName: 'Huỳnh Tấn Phát', storeFormat: 'M2_KIOSK', legalStage: 'CO_OWNED_ENTITY', avgCupsPerDay: 142, investedCapitalVnd: 165000000, currentValuationVnd: 182000000, reserveFundBalanceVnd: 18400000, laborCostVnd: 23000000, fixedOperatingCostVnd: 19500000, accumulatedRevenueVnd: 92300000, accumulatedCups: 3692, openShiftCups: 66, openShiftRevenueVnd: 1650000, openShiftCogsVnd: 577500 },
+  { id: 's-008', code: 'M1-HCM-008', name: 'Xe ECOF Phan Xích Long', district: 'Q. Phú Nhuận, TP.HCM', managerName: 'Bùi Thanh Tùng', storeFormat: 'M1_CART', legalStage: 'CO_OWNED_ENTITY', avgCupsPerDay: 88, investedCapitalVnd: 58000000, currentValuationVnd: 61000000, reserveFundBalanceVnd: 4150000, laborCostVnd: 11800000, fixedOperatingCostVnd: 8800000, accumulatedRevenueVnd: 50336000, accumulatedCups: 2288, openShiftCups: 44, openShiftRevenueVnd: 968000, openShiftCogsVnd: 338800 },
+  { id: 's-009', code: 'M2-HCM-009', name: 'Kiosk ECOF Vincom Grand Park', district: 'TP. Thủ Đức', managerName: 'Nguyễn Ngọc Ánh', storeFormat: 'M2_KIOSK', legalStage: 'PROFIT_SHARING_PILOT', avgCupsPerDay: 118, investedCapitalVnd: 145000000, currentValuationVnd: 145000000, reserveFundBalanceVnd: 8900000, laborCostVnd: 21000000, fixedOperatingCostVnd: 17500000, accumulatedRevenueVnd: 73632000, accumulatedCups: 3068, openShiftCups: 48, openShiftRevenueVnd: 1152000, openShiftCogsVnd: 403200 },
+  { id: 's-010', code: 'M1-HCM-010', name: 'Xe ECOF ĐH Kinh Tế UEH', district: 'Quận 3, TP.HCM', managerName: 'Lý Gia Huy', storeFormat: 'M1_CART', legalStage: 'CO_OWNED_ENTITY', avgCupsPerDay: 106, investedCapitalVnd: 60000000, currentValuationVnd: 63500000, reserveFundBalanceVnd: 6100000, laborCostVnd: 12000000, fixedOperatingCostVnd: 9000000, accumulatedRevenueVnd: 60632000, accumulatedCups: 2756, openShiftCups: 63, openShiftRevenueVnd: 1386000, openShiftCogsVnd: 485100 },
+  { id: 's-011', code: 'M2-HCM-011', name: 'Kiosk ECOF Giga Mall', district: 'TP. Thủ Đức', managerName: 'Phan Khánh Linh', storeFormat: 'M2_KIOSK', legalStage: 'PROFIT_SHARING_PILOT', avgCupsPerDay: 109, investedCapitalVnd: 138000000, currentValuationVnd: 138000000, reserveFundBalanceVnd: 5400000, laborCostVnd: 20500000, fixedOperatingCostVnd: 17000000, accumulatedRevenueVnd: 68016000, accumulatedCups: 2834, openShiftCups: 40, openShiftRevenueVnd: 960000, openShiftCogsVnd: 336000 },
+  { id: 's-012', code: 'M3-HCM-012', name: 'Community Store Sala Đại Quang Minh', district: 'TP. Thủ Đức', managerName: 'Đặng Minh Triết', storeFormat: 'M3_STORE', legalStage: 'CO_OWNED_ENTITY', avgCupsPerDay: 152, investedCapitalVnd: 480000000, currentValuationVnd: 510000000, reserveFundBalanceVnd: 32500000, laborCostVnd: 44000000, fixedOperatingCostVnd: 50000000, accumulatedRevenueVnd: 134368000, accumulatedCups: 3952, openShiftCups: 68, openShiftRevenueVnd: 2312000, openShiftCogsVnd: 809200 },
 ];
 
 export const MENU_ITEMS = [
-  { id: 'black-ice', name: 'Cà phê Đen Đá', priceVnd: 20000, costVnd: 7000, bom: { beans: 18, milk: 0, cups: 1, syrup: 0 } },
-  { id: 'milk-coffee', name: 'Cà phê Sữa Đá Chuẩn M1', priceVnd: 22000, costVnd: 7700, bom: { beans: 18, milk: 35, cups: 1, syrup: 0 } },
-  { id: 'bac-xiu', name: 'Bạc Xỉu Signature', priceVnd: 25000, costVnd: 8750, bom: { beans: 15, milk: 50, cups: 1, syrup: 0 } },
-  { id: 'cold-brew', name: 'Cold Brew Cam Sả', priceVnd: 28000, costVnd: 9800, bom: { beans: 20, milk: 0, cups: 1, syrup: 20 } },
-  { id: 'peach-tea', name: 'Trà Đào Cam Sả', priceVnd: 25000, costVnd: 8750, bom: { beans: 0, milk: 0, cups: 1, syrup: 30 } },
+  { id: 'black-ice', category: 'Cà Phê', name: 'Cà phê Đen Đá', priceVnd: 20000, costVnd: 7000, bom: { beans: 18, milk: 0, cups: 1, syrup: 0 } },
+  { id: 'milk-coffee', category: 'Cà Phê', name: 'Cà phê Sữa Đá Chuẩn M1', priceVnd: 22000, costVnd: 7700, bom: { beans: 18, milk: 35, cups: 1, syrup: 0 } },
+  { id: 'bac-xiu', category: 'Cà Phê', name: 'Bạc Xỉu Signature', priceVnd: 25000, costVnd: 8750, bom: { beans: 15, milk: 50, cups: 1, syrup: 0 } },
+  { id: 'cold-brew', category: 'Đặc Sản', name: 'Cold Brew Cam Sả', priceVnd: 28000, costVnd: 9800, bom: { beans: 20, milk: 0, cups: 1, syrup: 20 } },
+  { id: 'peach-tea', category: 'Trà Trái Cây', name: 'Trà Đào Cam Sả', priceVnd: 25000, costVnd: 8750, bom: { beans: 0, milk: 0, cups: 1, syrup: 30 } },
+  { id: 'matcha-latte', category: 'Trà Sữa', name: 'Matcha Latte Uji', priceVnd: 29000, costVnd: 10150, bom: { beans: 0, milk: 120, cups: 1, syrup: 15 } },
 ];
 
 export const INITIAL_INVENTORY = [
-  { id: 'beans', name: 'Hạt Robusta/Arabica Cầu Đất', unit: 'gram', stockQty: 4800, minAlertQty: 1500, packSize: 1000, packPriceVnd: 240000, catalogVersion: 'v2026.11-PUBLIC' },
-  { id: 'milk', name: 'Sữa đặc & Sữa tươi thanh trùng', unit: 'ml', stockQty: 9500, minAlertQty: 3000, packSize: 1000, packPriceVnd: 42000, catalogVersion: 'v2026.11-PUBLIC' },
-  { id: 'cups', name: 'Ly nhựa ECOF + Nắp + Ống hút', unit: 'bộ', stockQty: 260, minAlertQty: 100, packSize: 100, packPriceVnd: 115000, catalogVersion: 'v2026.11-PUBLIC' },
-  { id: 'syrup', name: 'Syrup Đào & Cam Sả', unit: 'ml', stockQty: 3200, minAlertQty: 1000, packSize: 1000, packPriceVnd: 165000, catalogVersion: 'v2026.11-PUBLIC' },
-];
-
-export const INITIAL_CAP_TABLES = {
-  'M1-HCM-001': [
-    { id: 'cap-m1-holding', holderType: 'HOLDING_COMPANY', holderLabel: 'ECOF Holding (Công ty mẹ)', userKey: 'HOLDING_ADMIN', vestedPercentage: 60, unvestedPercentage: 0, totalProfitReceivedVnd: 8960000 },
-    { id: 'cap-m1-mp', holderType: 'MANAGING_PARTNER', holderLabel: 'Nguyễn Hoàng Nam (Managing Partner)', userKey: 'STORE_MP', vestedPercentage: 20, unvestedPercentage: 0, totalProfitReceivedVnd: 2984000 },
-    { id: 'cap-m1-emp', holderType: 'STORE_EMPLOYEE', holderLabel: 'Trần Nhật Minh (Barista Partner)', userKey: 'BARISTA_PARTNER', vestedPercentage: 15, unvestedPercentage: 2, totalProfitReceivedVnd: 2238000 },
-    { id: 'cap-m1-pool', holderType: 'UNALLOCATED_TALENT_POOL', holderLabel: 'Quỹ Vốn Nhân Tài Kế Cận', userKey: null, vestedPercentage: 5, unvestedPercentage: 0, totalProfitReceivedVnd: 746000 },
-  ],
-  'M2-HCM-002': [
-    { id: 'cap-m2-holding', holderType: 'HOLDING_COMPANY', holderLabel: 'ECOF Holding (Công ty mẹ)', userKey: 'HOLDING_ADMIN', vestedPercentage: 85, unvestedPercentage: 0, totalProfitReceivedVnd: 0 },
-    { id: 'cap-m2-mp', holderType: 'MANAGING_PARTNER', holderLabel: 'Nguyễn Hoàng Nam (Pilot Profit-Share)', userKey: 'STORE_MP', vestedPercentage: 10, unvestedPercentage: 5, totalProfitReceivedVnd: 0 },
-    { id: 'cap-m2-pool', holderType: 'UNALLOCATED_TALENT_POOL', holderLabel: 'Quỹ Vốn Nhân Tài Kế Cận', userKey: null, vestedPercentage: 5, unvestedPercentage: 0, totalProfitReceivedVnd: 0 },
-  ],
-  'M3-HCM-003': [
-    { id: 'cap-m3-holding', holderType: 'HOLDING_COMPANY', holderLabel: 'ECOF Holding (Công ty mẹ)', userKey: 'HOLDING_ADMIN', vestedPercentage: 68, unvestedPercentage: 0, totalProfitReceivedVnd: 28000000 },
-    { id: 'cap-m3-mp', holderType: 'MANAGING_PARTNER', holderLabel: 'Nguyễn Hoàng Nam (Managing Partner)', userKey: 'STORE_MP', vestedPercentage: 18, unvestedPercentage: 2, totalProfitReceivedVnd: 7400000 },
-    { id: 'cap-m3-emp', holderType: 'STORE_EMPLOYEE', holderLabel: 'Trần Nhật Minh (Barista Partner)', userKey: 'BARISTA_PARTNER', vestedPercentage: 9, unvestedPercentage: 3, totalProfitReceivedVnd: 3700000 },
-    { id: 'cap-m3-pool', holderType: 'UNALLOCATED_TALENT_POOL', holderLabel: 'Quỹ Vốn Nhân Tài Kế Cận', userKey: null, vestedPercentage: 5, unvestedPercentage: 0, totalProfitReceivedVnd: 2050000 },
-  ],
-};
-
-export const INITIAL_LEDGER_ENTRIES = [
-  { id: 'led-01', storeCode: 'M1-HCM-001', mechanism: 'DIRECT_INVESTMENT', actor: 'Trần Nhật Minh', deltaVestedPct: 5, deltaUnvestedPct: 0, cashVnd: 3000000, date: '2026-10-05', evidenceRef: 'QR-PAYOS-8821' },
-  { id: 'led-02', storeCode: 'M1-HCM-001', mechanism: 'SWEAT_EQUITY', actor: 'Trần Nhật Minh', deltaVestedPct: 0, deltaUnvestedPct: 4, cashVnd: 0, date: '2026-10-20', evidenceRef: 'KPI-Q3-EXCELLENT' },
-  { id: 'led-03', storeCode: 'M1-HCM-001', mechanism: 'VESTING_UNLOCK', actor: 'Trần Nhật Minh', deltaVestedPct: 2, deltaUnvestedPct: -2, cashVnd: 0, date: '2026-11-01', evidenceRef: 'VEST-M06-AUTO' },
-  { id: 'led-04', storeCode: 'M1-HCM-001', mechanism: 'PROFIT_REINVESTMENT', actor: 'Trần Nhật Minh', deltaVestedPct: 3, deltaUnvestedPct: 0, cashVnd: 1800000, date: '2026-11-10', evidenceRef: 'PNL-2026-10-DIV' },
-  { id: 'led-05', storeCode: 'M1-HCM-001', mechanism: 'MATCHING_CONTRIBUTION', actor: 'Trần Nhật Minh', deltaVestedPct: 1, deltaUnvestedPct: 0, cashVnd: 600000, date: '2026-11-10', evidenceRef: 'POLICY-MATCH-25' },
+  { id: 'beans', sku: 'HOLD-BEANS-01', name: 'Hạt Robusta/Arabica Cầu Đất', unit: 'gram', stockQty: 4800, minAlertQty: 1800, packSize: 1000, packPriceVnd: 240000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'milk', sku: 'HOLD-MILK-02', name: 'Sữa đặc & Sữa tươi thanh trùng', unit: 'ml', stockQty: 9500, minAlertQty: 3500, packSize: 1000, packPriceVnd: 42000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'cups', sku: 'HOLD-CUP-03', name: 'Ly nhựa ECOF 360ml + Nắp + Ống hút', unit: 'bộ', stockQty: 145, minAlertQty: 180, packSize: 100, packPriceVnd: 115000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'syrup', sku: 'HOLD-SYR-04', name: 'Syrup Đào & Cam Sả Đà Lạt', unit: 'ml', stockQty: 3200, minAlertQty: 1200, packSize: 1000, packPriceVnd: 165000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'ice', sku: 'HOLD-ICE-05', name: 'Đá viên tinh khiết chuẩn chuỗi', unit: 'gram', stockQty: 18000, minAlertQty: 5000, packSize: 5000, packPriceVnd: 18000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'sugar', sku: 'HOLD-SUG-06', name: 'Nước đường mía tinh luyện', unit: 'ml', stockQty: 4200, minAlertQty: 1000, packSize: 1000, packPriceVnd: 28000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'sleeve', sku: 'HOLD-SLV-07', name: 'Túi chữ T & Đế giữ nhiệt Kraft', unit: 'cái', stockQty: 220, minAlertQty: 150, packSize: 100, packPriceVnd: 45000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'filter', sku: 'HOLD-FLT-08', name: 'Giấy lọc Cold Brew & Vệ sinh máy', unit: 'tờ', stockQty: 90, minAlertQty: 100, packSize: 50, packPriceVnd: 65000, catalogVersion: 'v2026.11-PUBLIC' },
 ];
 
 export const ACADEMY_COMPETENCIES = [
@@ -113,50 +51,4 @@ export const CAREER_LEVELS = [
   { order: 4, code: 'STORE_MANAGING_PARTNER', title: 'Store Managing Partner', minScore: 8, timeRange: '18–30 tháng', detail: 'Quản lý P&L, nhân sự, sở hữu đến 20%.' },
   { order: 5, code: 'FRANCHISE_PARTNER', title: 'Franchise Partner', minScore: 8, timeRange: '30–48 tháng', detail: 'Được xét đồng đầu tư mở cửa hàng mới.' },
   { order: 6, code: 'AREA_DEVELOPMENT_PARTNER', title: 'Area Development Partner', minScore: 8, timeRange: 'Sau 48 tháng', detail: 'Phát triển cụm cửa hàng & đào tạo kế cận.' },
-];
-
-export const INITIAL_STAFF_ACADEMY = [
-  { id: 'staff-lan', userKey: 'ASSOCIATE', fullName: 'Lê Ngọc Lan', tierCode: 'ASSOCIATE', kpiPassed: true, signedOff: [true, true, true, false, false, false, false, false] },
-  { id: 'staff-minh', userKey: 'BARISTA_PARTNER', fullName: 'Trần Nhật Minh', tierCode: 'BARISTA_PARTNER', kpiPassed: true, signedOff: [true, true, true, true, true, true, true, false] },
-  { id: 'staff-nam', userKey: 'STORE_MP', fullName: 'Nguyễn Hoàng Nam', tierCode: 'STORE_MANAGING_PARTNER', kpiPassed: true, signedOff: [true, true, true, true, true, true, true, true] },
-];
-
-export const INITIAL_CELL_REPLICATIONS = [
-  { id: 'cell-1', title: 'M1-HCM-004 • Xe Lê Lợi Q1', mentorName: 'Nguyễn Hoàng Nam', successorName: 'Trần Nhật Minh', stage: 'SITE_UNDERWRITING', expectedCupsPerDay: 92, motherStoreProfitable: true, successorReady: true, newStoreKpiPassed: false, mentorBonusUnlocked: false },
-  { id: 'cell-2', title: 'M2-HCM-005 • Kiosk ĐH Sư Phạm', mentorName: 'Nguyễn Hoàng Nam', successorName: 'Cần người kế nhiệm 8/8', stage: 'MOTHER_STORE_CHECK', expectedCupsPerDay: 115, motherStoreProfitable: true, successorReady: false, newStoreKpiPassed: false, mentorBonusUnlocked: false },
-  { id: 'cell-3', title: 'M1-HCM-002 • Xe Pasteur Q3', mentorName: 'Trần Nhật Minh', successorName: 'Lê Văn Hùng', stage: 'POST_SPLIT_KPI_TRACKING', expectedCupsPerDay: 108, motherStoreProfitable: true, successorReady: true, newStoreKpiPassed: true, mentorBonusUnlocked: true },
-];
-
-export const INITIAL_APPROVALS = [
-  {
-    id: 'apr-01',
-    storeCode: 'M1-HCM-001',
-    requestType: 'EQUITY_DIRECT_BUY',
-    title: 'Trần Nhật Minh mua thêm 1% cổ phần tự nguyện (Direct Investment)',
-    summary: '+1.00% Vested từ Holding • Giá trị: 600.000đ theo định giá công khai 60tr',
-    makerKey: 'BARISTA_PARTNER',
-    makerName: 'Trần Nhật Minh (Barista Partner)',
-    evidenceRef: 'PAYOS-QR-20261130-01',
-    status: 'PENDING',
-    payload: { mechanism: 'DIRECT_INVESTMENT', targetUserKey: 'BARISTA_PARTNER', pctDelta: 1, cashVnd: 600000 },
-    createdAt: '2026-11-30 09:15',
-  },
-  {
-    id: 'apr-02',
-    storeCode: 'M1-HCM-001',
-    requestType: 'PNL_CLOSING',
-    title: 'Đề xuất Chốt P&L Tháng 11/2026 — M1-HCM-001',
-    summary: 'Lãi sau thuế 10.656.000đ • Trích dự phòng 30% (3.196.800đ) • Chia cổ tức 70% (7.459.200đ)',
-    makerKey: 'STORE_MP',
-    makerName: 'Nguyễn Hoàng Nam (Managing Partner)',
-    evidenceRef: 'BANK-STMT-2026-11',
-    status: 'PENDING',
-    payload: { reserveAddVnd: 3196800, distributableVnd: 7459200 },
-    createdAt: '2026-11-30 10:05',
-  },
-];
-
-export const INITIAL_AUDIT_LOGS = [
-  { id: 'aud-01', timestamp: '2026-11-10 17:42', actor: 'Trương Chí Trung (Holding Admin)', action: 'APPROVED PROFIT_REINVESTMENT (+3% + 1% Matching) cho Trần Nhật Minh', evidenceRef: 'PNL-2026-10-DIV', hash: 'SHA256:9f82a1...c41b' },
-  { id: 'aud-02', timestamp: '2026-11-15 08:30', actor: 'Nguyễn Hoàng Nam (Managing Partner)', action: 'Nhập kho 20kg Hạt Cà Phê theo Bảng giá Holding v2026.11-PUBLIC', evidenceRef: 'PO-HOLD-2026-119', hash: 'SHA256:4a17e8...772d' },
 ];

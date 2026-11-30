@@ -1,140 +1,280 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
+  Bell,
   Coffee,
-  LayoutDashboard,
-  TrendingUp,
-  PieChart,
   GraduationCap,
+  LayoutDashboard,
+  Menu,
+  PieChart,
+  RotateCcw,
+  Search,
   ShieldCheck,
   Store,
-  RotateCcw,
+  TrendingUp,
+  X,
 } from 'lucide-react';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import CommandPaletteModal from '../components/CommandPaletteModal';
 
 export default function EcofShellLayout() {
   const { activeKey, setActiveKey, activeProfile, profiles, activeStoreCode, setActiveStoreCode } = useRoleDemo();
-  const { stores, approvals, resetDemoWorkspace } = useEcofWorkspace();
+  const { stores, inventory, approvals, apiOnline, resetDemoWorkspace } = useEcofWorkspace();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key?.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const currentStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
   const pendingCount = approvals.filter((a) => a.status === 'PENDING').length;
+  const lowStockCount = inventory.filter((i) => i.stockQty <= i.minAlertQty).length;
+  const totalAlerts = pendingCount + lowStockCount;
 
   const navItems = [
-    { to: '/', label: '1. Tổng Quan & Luồng Chính', icon: LayoutDashboard, end: true },
-    { to: '/pos-supply', label: '2. POS Lite & Kho Holding', icon: Store, badge: 'BE 1' },
-    { to: '/pnl-waterfall', label: '3. Chốt P&L & Chia Lợi Nhuận', icon: TrendingUp, badge: 'BE 2' },
-    { to: '/ownership', label: '4. Cap-Table & Ví Cổ Phần', icon: PieChart, badge: 'BE 2' },
-    { to: '/academy-cell', label: '5. Academy & Nhân Bản Xe', icon: GraduationCap, badge: 'BE 3' },
-    { to: '/governance-ai', label: '6. Duyệt Chứng Từ & AI', icon: ShieldCheck, alertCount: pendingCount },
+    { to: '/', label: 'Tổng Quan Chuỗi', icon: LayoutDashboard, end: true },
+    { to: '/pos-supply', label: 'POS Lite & Kho Holding', icon: Store, badge: lowStockCount > 0 ? lowStockCount : null },
+    { to: '/pnl-waterfall', label: 'P&L & Thác Lợi Nhuận', icon: TrendingUp },
+    { to: '/ownership', label: 'Cap-Table & Ví Cổ Phần', icon: PieChart },
+    { to: '/academy-cell', label: 'Academy & Nhân Bản Xe', icon: GraduationCap },
+    { to: '/governance-ai', label: 'Phê Duyệt & AI Advisor', icon: ShieldCheck, badge: pendingCount > 0 ? pendingCount : null },
   ];
 
   return (
-    <div className="flex min-h-screen bg-[#FAF8F5] text-[#1C1917]">
-      <aside className="flex w-68 shrink-0 flex-col border-r border-stone-800 bg-[#14110F] text-stone-100">
-        <div className="flex items-center gap-3 border-b border-stone-800 px-5 py-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-600 text-white">
-            <Coffee className="h-5 w-5" />
+    <div className="flex h-screen flex-col overflow-hidden bg-[#F4F6F9] text-slate-900">
+      <header className="z-30 flex min-h-13 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-1.5 sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-0">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Mở menu điều hướng"
+            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 md:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0A1628] text-sky-400">
+              <Coffee className="h-4 w-4" />
+            </div>
+            <span className="hidden text-sm font-bold tracking-tight text-slate-900 sm:inline">ECOF CRM</span>
           </div>
-          <div>
-            <div className="text-sm font-bold tracking-wide text-white">ECOF OS</div>
-            <div className="text-[11px] text-amber-400">Co-Ownership Franchise</div>
-          </div>
+
+          <select
+            aria-label="Chọn cửa hàng làm việc"
+            value={activeStoreCode}
+            onChange={(e) => setActiveStoreCode(e.target.value)}
+            className="max-w-[125px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none sm:max-w-[210px] sm:px-2.5"
+          >
+            {stores.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.code} · {s.name}
+              </option>
+            ))}
+          </select>
+
+          <span
+            className={`hidden rounded-md px-2 py-1 text-[11px] font-semibold lg:inline-block ${
+              currentStore?.legalStage === 'CO_OWNED_ENTITY' ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700'
+            }`}
+          >
+            {currentStore?.legalStage === 'CO_OWNED_ENTITY' ? 'Đồng sở hữu' : 'Pilot chia lời'}
+          </span>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4">
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className="hidden max-w-sm flex-1 items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500 transition hover:border-slate-300 hover:bg-white md:flex"
+        >
+          <span className="flex items-center gap-2 truncate">
+            <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <span className="truncate">Tìm cửa hàng, nhân sự, hồ sơ duyệt...</span>
+          </span>
+          <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+            Ctrl+K
+          </kbd>
+        </button>
+
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <span
+            className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${
+              apiOnline ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-600'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${apiOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            {apiOnline ? 'API Live' : 'Local CRM'}
+          </span>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setNotifOpen((o) => !o)}
+              aria-label="Thông báo hệ thống"
+              className="relative rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
+            >
+              <Bell className="h-4 w-4" />
+              {totalAlerts > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                  {totalAlerts}
+                </span>
+              )}
+            </button>
+            {notifOpen && (
+              <div className="animate-panel-in fixed top-14 right-4 z-50 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+                <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 text-xs font-bold text-slate-800">
+                  <span>Cảnh báo vận hành ({totalAlerts})</span>
+                  <button type="button" onClick={() => setNotifOpen(false)} className="text-slate-400 hover:text-slate-700">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="space-y-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifOpen(false);
+                      navigate('/governance-ai');
+                    }}
+                    className="block w-full rounded-lg bg-slate-50 p-2.5 text-left hover:bg-slate-100"
+                  >
+                    <strong className="text-slate-900">{pendingCount} hồ sơ Maker–Checker</strong> đang chờ Holding Admin phê duyệt.
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifOpen(false);
+                      navigate('/pos-supply');
+                    }}
+                    className="block w-full rounded-lg bg-slate-50 p-2.5 text-left hover:bg-slate-100"
+                  >
+                    <strong className="text-rose-700">{lowStockCount} mã nguyên liệu</strong> chạm ngưỡng cảnh báo tồn kho tối thiểu.
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <select
+            aria-label="Chọn vai trò sử dụng"
+            value={activeKey}
+            onChange={(e) => setActiveKey(e.target.value)}
+            className="max-w-[125px] truncate rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none sm:max-w-[190px] sm:px-2.5"
+          >
+            {profiles.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.roleLabel} · {p.fullName}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            title="Khôi phục dữ liệu mẫu"
+            onClick={resetDemoWorkspace}
+            className="hidden rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 sm:inline-flex"
+          >
+            <RotateCcw className="h-4 w-4" />
+          </button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <aside className="z-20 hidden w-14 shrink-0 flex-col items-center gap-2 border-r border-slate-800 bg-[#0A1628] py-3.5 md:flex">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                    isActive
-                      ? 'bg-amber-600 text-white shadow-sm'
-                      : 'text-stone-300 hover:bg-stone-800/80 hover:text-white'
-                  }`
-                }
-              >
-                <span className="flex items-center gap-2.5 truncate">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {item.alertCount > 0 && (
-                  <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
-                    {item.alertCount}
-                  </span>
-                )}
-                {item.badge && (
-                  <span className="rounded bg-stone-800 px-1.5 py-0.5 text-[10px] font-semibold text-stone-300">
-                    {item.badge}
-                  </span>
-                )}
-              </NavLink>
+              <div key={item.to} className="group relative flex w-full justify-center">
+                <NavLink
+                  to={item.to}
+                  end={item.end}
+                  aria-label={item.label}
+                  className={({ isActive }) =>
+                    `relative flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                      isActive ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-400 hover:bg-white/10 hover:text-white'
+                    }`
+                  }
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                  {item.badge && (
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                      {item.badge}
+                    </span>
+                  )}
+                </NavLink>
+                <div className="pointer-events-none fixed left-16 z-50 hidden translate-x-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-white opacity-0 shadow-lg transition group-hover:block group-hover:translate-x-0 group-hover:opacity-100">
+                  {item.label}
+                </div>
+              </div>
             );
           })}
-        </nav>
+        </aside>
 
-        <div className="border-t border-stone-800 p-4 text-xs text-stone-400">
-          <div className="font-semibold text-stone-200">WORK TOGETHER – OWN TOGETHER</div>
-          <button
-            type="button"
-            onClick={resetDemoWorkspace}
-            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-medium text-stone-200 hover:bg-stone-800"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset Dữ Liệu Demo
-          </button>
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-6 py-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              value={activeStoreCode}
-              onChange={(e) => setActiveStoreCode(e.target.value)}
-              className="rounded-lg border border-stone-300 bg-stone-900 px-3 py-1.5 text-xs font-semibold text-amber-400 focus:outline-none"
-            >
-              {stores.map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.code} — {s.name}
-                </option>
-              ))}
-            </select>
-            <span
-              className={`rounded px-2.5 py-1 text-xs font-semibold ${
-                currentStore?.legalStage === 'CO_OWNED_ENTITY'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-indigo-50 text-indigo-700'
-              }`}
-            >
-              {currentStore?.legalStage === 'CO_OWNED_ENTITY' ? 'Giai đoạn 2: Pháp nhân Đồng sở hữu' : 'Giai đoạn 1: Pilot Chia lợi nhuận'}
-            </span>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 flex bg-slate-900/50 md:hidden" onClick={() => setMobileMenuOpen(false)}>
+            <div className="flex w-64 flex-col bg-[#0A1628] p-4 text-white" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
+                <span className="text-sm font-bold">ECOF CRM</span>
+                <button type="button" onClick={() => setMobileMenuOpen(false)}>
+                  <X className="h-4 w-4 text-slate-400" />
+                </button>
+              </div>
+              <nav className="space-y-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium ${
+                          isActive ? 'bg-sky-600 text-white' : 'text-slate-300 hover:bg-white/10'
+                        }`
+                      }
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="h-4 w-4" /> {item.label}
+                      </span>
+                      {item.badge && <span className="rounded-full bg-rose-500 px-1.5 text-[10px] font-bold">{item.badge}</span>}
+                    </NavLink>
+                  );
+                })}
+              </nav>
+            </div>
           </div>
+        )}
 
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs text-stone-500">
-              Lương: <strong className="text-emerald-700">{activeProfile.baseSalaryVnd > 0 ? `${activeProfile.baseSalaryVnd.toLocaleString('vi-VN')} đ` : 'Holding'}</strong>
-            </span>
-            <select
-              value={activeKey}
-              onChange={(e) => setActiveKey(e.target.value)}
-              className="rounded-lg border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-800 focus:border-amber-600 focus:outline-none"
-            >
-              {profiles.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.roleLabel} — {p.fullName}
-                </option>
-              ))}
-            </select>
+        <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
+          <div className="mx-auto max-w-[1440px]">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+              <span>
+                Đang đăng nhập: <strong className="text-slate-800">{activeProfile.fullName}</strong> ({activeProfile.careerLevel})
+              </span>
+              <span>
+                Lương cứng bảo vệ độc lập:{' '}
+                <strong className="num text-emerald-700">
+                  {activeProfile.baseSalaryVnd > 0 ? `${activeProfile.baseSalaryVnd.toLocaleString('vi-VN')} đ/tháng` : 'Holding Management'}
+                </strong>
+              </span>
+            </div>
+            <Outlet />
           </div>
-        </header>
-
-        <main className="flex-1 p-6">
-          <Outlet />
         </main>
       </div>
+
+      <CommandPaletteModal open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

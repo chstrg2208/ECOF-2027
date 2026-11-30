@@ -4,117 +4,101 @@ import { MENU_ITEMS } from '../data/ecofSeedData';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import SavedViewTabs from '../components/SavedViewTabs';
 
 export default function PosAndSupplyPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
-  const { stores, inventory, sellPosOrder, closeShiftToMonthlyDraft, restockFromHolding } = useEcofWorkspace();
+  const { stores, inventory, shiftLogs, sellPosOrder, closeShiftToMonthlyDraft, restockFromHolding } = useEcofWorkspace();
 
-  const [tab, setTab] = useState('pos');
+  const [view, setView] = useState('pos');
+  const [search, setSearch] = useState('');
   const [cart, setCart] = useState([]);
   const [toast, setToast] = useState(null);
 
   const activeStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
-
-  const notify = (res) => setToast(res);
+  const filteredInventory = inventory.filter((i) => !search.trim() || `${i.sku} ${i.name}`.toLowerCase().includes(search.toLowerCase()));
+  const filteredShifts = shiftLogs.filter((sh) => !search.trim() || `${sh.storeCode} ${sh.staffName} ${sh.shiftName}`.toLowerCase().includes(search.toLowerCase()));
 
   const addItem = (item) => {
     setCart((prev) => {
-      const existing = prev.find((l) => l.item.id === item.id);
-      if (existing) return prev.map((l) => (l.item.id === item.id ? { ...l, qty: l.qty + 1 } : l));
+      const found = prev.find((l) => l.item.id === item.id);
+      if (found) return prev.map((l) => (l.item.id === item.id ? { ...l, qty: l.qty + 1 } : l));
       return [...prev, { item, qty: 1 }];
     });
   };
 
   const cartTotal = cart.reduce((s, l) => s + l.item.priceVnd * l.qty, 0);
   const cartCups = cart.reduce((s, l) => s + l.qty, 0);
+  const breakEvenPct = Math.min(100, Math.round((activeStore.openShiftCups / 62) * 100));
 
-  const handleCheckout = () => {
-    const res = sellPosOrder(activeStoreCode, cart);
-    notify(res);
-    if (res.ok) setCart([]);
-  };
-
-  const handleQuick100Shift = () => {
-    const milkCoffee = MENU_ITEMS[1];
-    const res = sellPosOrder(activeStoreCode, [{ item: milkCoffee, qty: 100 }]);
-    notify(res);
-  };
-
-  const breakEvenProgress = Math.min(100, Math.round((activeStore.openShiftCups / 62) * 100));
+  const views = [
+    { key: 'pos', label: 'Quầy Bán POS Lite', count: MENU_ITEMS.length },
+    { key: 'shifts', label: 'Lịch Sử Chốt Ca', count: shiftLogs.length },
+    { key: 'supply', label: 'Kho BOM & Giá Công Khai Holding', count: inventory.length },
+  ];
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">Luồng 1: POS Lite Quầy Xe & Kho Cung Ứng Holding ({activeStore.code})</h1>
-          <p className="text-sm text-stone-500">
-            Bán từng ly tự trừ tồn kho theo BOM, chốt ca đẩy doanh thu sang P&L tháng, và nhập hàng theo giá công khai Holding (Mục 9).
+          <h1 className="text-xl font-bold text-slate-900">POS Lite & Chuỗi Cung Ứng Minh Bạch ({activeStore.code})</h1>
+          <p className="mt-0.5 text-sm text-slate-500">
+            Bán đơn tự trừ tồn kho theo định mức BOM, chốt ca đẩy doanh thu sang P&L và nhập hàng theo bảng giá công khai Holding.
           </p>
-        </div>
-        <div className="flex rounded-lg border border-stone-200 bg-white p-1">
-          <button
-            type="button"
-            onClick={() => setTab('pos')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold ${tab === 'pos' ? 'bg-stone-900 text-white' : 'text-stone-600'}`}
-          >
-            POS Bán Hàng & Chốt Ca
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('supply')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold ${tab === 'supply' ? 'bg-stone-900 text-white' : 'text-stone-600'}`}
-          >
-            Kho BOM & Giá Nhập Holding
-          </button>
         </div>
       </div>
 
+      <SavedViewTabs
+        views={views}
+        activeView={view}
+        onSelectView={setView}
+        searchValue={view === 'pos' ? null : search}
+        onSearchChange={view === 'pos' ? null : setSearch}
+        searchPlaceholder="Tìm mã SKU, tên nguyên liệu hoặc ca bán..."
+      />
+
       {toast && (
-        <div
-          className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
-            toast.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900'
-          }`}
-        >
+        <div className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${toast.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900'}`}>
           {toast.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertCircle className="h-4 w-4 text-rose-600" />}
           <span>{toast.message}</span>
         </div>
       )}
 
-      {tab === 'pos' ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      {view === 'pos' && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
-            <div className="rounded-xl border border-stone-200 bg-white p-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs text-stone-500">Doanh thu ca đang mở (chưa chốt)</div>
-                  <div className="text-lg font-bold text-amber-700">
-                    {activeStore.openShiftCups} ly • {formatVnd(activeStore.openShiftRevenueVnd)}
+                  <div className="text-xs font-medium text-slate-500">Doanh thu ca đang mở tại {activeStore.code}</div>
+                  <div className="num mt-0.5 text-lg font-bold text-slate-900">
+                    {activeStore.openShiftCups} ly · {formatVnd(activeStore.openShiftRevenueVnd)}
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={handleQuick100Shift}
-                    className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                    onClick={() => setToast(sellPosOrder(activeStoreCode, [{ item: MENU_ITEMS[1], qty: 100 }]))}
+                    className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100"
                   >
-                    + Giả lập bán nhanh 100 ly (2,2tr)
+                    + Giả lập ca 100 ly (2,2tr)
                   </button>
                   <button
                     type="button"
-                    onClick={() => notify(closeShiftToMonthlyDraft(activeStoreCode, activeProfile.fullName))}
+                    onClick={() => setToast(closeShiftToMonthlyDraft(activeStoreCode, activeProfile.fullName))}
                     className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
                   >
-                    Chốt Ca Đẩy Sang P&L Tháng
+                    Chốt Ca Sang P&L Tháng
                   </button>
                 </div>
               </div>
               <div className="mt-3">
-                <div className="flex justify-between text-xs text-stone-500">
-                  <span>Tiến độ hòa vốn trong ngày (Mục tiêu 62 ly/ngày)</span>
-                  <strong>{activeStore.openShiftCups} / 62 ly ({breakEvenProgress}%)</strong>
+                <div className="flex justify-between text-xs text-slate-500">
+                  <span>Tiến độ hòa vốn ngày (Mục tiêu 62 ly/ngày)</span>
+                  <strong className="num text-slate-800">{activeStore.openShiftCups} / 62 ly ({breakEvenPct}%)</strong>
                 </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-stone-100">
-                  <div className="h-full bg-amber-600 transition-all" style={{ width: `${breakEvenProgress}%` }} />
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full bg-sky-600 transition-all" style={{ width: `${breakEvenPct}%` }} />
                 </div>
               </div>
             </div>
@@ -125,47 +109,50 @@ export default function PosAndSupplyPage() {
                   key={item.id}
                   type="button"
                   onClick={() => addItem(item)}
-                  className="rounded-xl border border-stone-200 bg-white p-4 text-left transition hover:border-amber-500 hover:shadow-xs"
+                  className="rounded-xl border border-slate-200 bg-white p-4 text-left transition hover:border-sky-500 hover:bg-sky-50/30"
                 >
-                  <div className="text-sm font-bold text-stone-900">{item.name}</div>
-                  <div className="mt-1 text-base font-bold text-amber-700">{formatVnd(item.priceVnd)}</div>
-                  <div className="mt-2 text-[11px] text-stone-500">
-                    Định mức: {item.bom.beans}g hạt • {item.bom.milk}ml sữa • 1 ly
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>{item.category}</span>
+                    <span>COGS ~35%</span>
+                  </div>
+                  <div className="mt-1 text-sm font-bold text-slate-900">{item.name}</div>
+                  <div className="num mt-1 text-base font-bold text-sky-700">{formatVnd(item.priceVnd)}</div>
+                  <div className="mt-2 text-[11px] text-slate-500">
+                    BOM: {item.bom.beans}g hạt · {item.bom.milk}ml sữa · 1 ly
                   </div>
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5">
+          <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5">
             <div>
-              <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-                <h2 className="flex items-center gap-2 text-sm font-bold">
-                  <ShoppingBag className="h-4 w-4 text-amber-600" /> Hóa Đơn Đang Tạo ({cartCups} ly)
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <ShoppingBag className="h-4 w-4 text-sky-600" /> Hóa Đơn Quầy ({cartCups} ly)
                 </h2>
                 {cart.length > 0 && (
-                  <button type="button" onClick={() => setCart([])} className="text-xs text-rose-600 hover:underline">
+                  <button type="button" onClick={() => setCart([])} className="text-xs font-semibold text-rose-600 hover:underline">
                     Xóa hết
                   </button>
                 )}
               </div>
 
               {cart.length === 0 ? (
-                <p className="py-10 text-center text-xs text-stone-400">Chạm vào món bên trái để thêm vào đơn.</p>
+                <p className="py-10 text-center text-xs text-slate-400">Chọn đồ uống bên trái để tạo đơn bán nhanh.</p>
               ) : (
                 <div className="mt-3 space-y-2.5">
                   {cart.map((l) => (
                     <div key={l.item.id} className="flex items-center justify-between text-sm">
                       <div>
-                        <div className="font-medium">{l.item.name}</div>
-                        <div className="text-xs text-stone-500">
-                          {l.qty} × {formatVnd(l.item.priceVnd)}
-                        </div>
+                        <div className="font-semibold text-slate-800">{l.item.name}</div>
+                        <div className="num text-xs text-slate-500">{l.qty} × {formatVnd(l.item.priceVnd)}</div>
                       </div>
                       <button
                         type="button"
                         onClick={() => setCart((prev) => prev.filter((x) => x.item.id !== l.item.id))}
-                        className="text-stone-400 hover:text-rose-600"
+                        aria-label={`Xóa ${l.item.name}`}
+                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -175,66 +162,97 @@ export default function PosAndSupplyPage() {
               )}
             </div>
 
-            <div className="border-t border-stone-200 pt-4">
-              <div className="flex justify-between text-sm font-bold">
+            <div className="border-t border-slate-200 pt-4">
+              <div className="flex items-center justify-between text-sm font-bold">
                 <span>Tổng thanh toán</span>
-                <span className="text-lg text-amber-700">{formatVnd(cartTotal)}</span>
+                <span className="num text-lg text-sky-700">{formatVnd(cartTotal)}</span>
               </div>
               <button
                 type="button"
                 disabled={cart.length === 0}
-                onClick={handleCheckout}
-                className="mt-3 w-full rounded-lg bg-stone-900 py-2.5 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-40"
+                onClick={() => {
+                  const res = sellPosOrder(activeStoreCode, cart);
+                  setToast(res);
+                  if (res.ok) setCart([]);
+                }}
+                className="mt-3 w-full rounded-lg bg-[#0A1628] py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
               >
-                Thu Tiền & Tự Trừ Kho BOM
+                Thanh Toán & Tự Trừ Kho BOM
               </button>
             </div>
           </div>
         </div>
-      ) : (
-        <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-          <div className="flex items-center justify-between border-b border-stone-200 px-5 py-3.5">
-            <div>
-              <h2 className="text-sm font-bold">Bảng Tồn Kho & Giá Cung Ứng Nội Bộ Công Khai (Mục 9)</h2>
-              <p className="text-xs text-stone-500">
-                Công bố phiên bản giá niêm yết công khai giữa ECOF Holding và Cửa hàng đồng sở hữu nhằm bảo vệ lợi nhuận cổ đông nhân viên.
-              </p>
-            </div>
+      )}
+
+      {view === 'shifts' && (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
+              <tr>
+                <th className="px-4 py-3">Cửa hàng</th>
+                <th className="px-4 py-3">Ca bán</th>
+                <th className="px-4 py-3">Nhân sự chốt ca</th>
+                <th className="px-4 py-3 text-right">Số ly</th>
+                <th className="px-4 py-3 text-right">Doanh thu đã đẩy P&L</th>
+                <th className="px-4 py-3">Thời gian</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredShifts.map((sh) => (
+                <tr key={sh.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-3 font-mono font-bold text-sky-700">{sh.storeCode}</td>
+                  <td className="px-4 py-3 font-medium text-slate-900">{sh.shiftName}</td>
+                  <td className="px-4 py-3 text-slate-700">{sh.staffName}</td>
+                  <td className="px-4 py-3 text-right font-bold">{sh.cups} ly</td>
+                  <td className="px-4 py-3 text-right font-semibold text-emerald-700">{formatVnd(sh.revenueVnd)}</td>
+                  <td className="px-4 py-3 text-slate-500">{sh.closedAt}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {view === 'supply' && (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="border-b border-slate-200 px-5 py-3 text-xs text-slate-600">
+            Mọi đơn nhập nguyên liệu từ ECOF Holding áp dụng đúng <strong>Bảng giá công khai niêm yết (Mục 9)</strong> để bảo vệ lợi nhuận cổ đông cửa hàng.
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-stone-50 text-xs uppercase text-stone-500">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
-                  <th className="px-5 py-3">Nguyên liệu / Bao bì</th>
-                  <th className="px-5 py-3">Tồn kho hiện tại</th>
-                  <th className="px-5 py-3">Giá Holding công khai</th>
-                  <th className="px-5 py-3">Phiên bản giá</th>
-                  <th className="px-5 py-3 text-right">Thao tác</th>
+                  <th className="px-4 py-3">SKU</th>
+                  <th className="px-4 py-3">Nguyên liệu / Bao bì</th>
+                  <th className="px-4 py-3 text-right">Tồn kho</th>
+                  <th className="px-4 py-3 text-right">Ngưỡng tối thiểu</th>
+                  <th className="px-4 py-3">Giá Holding công khai</th>
+                  <th className="px-4 py-3">Phiên bản giá</th>
+                  <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
-                {inventory.map((inv) => {
+              <tbody className="divide-y divide-slate-100">
+                {filteredInventory.map((inv) => {
                   const low = inv.stockQty <= inv.minAlertQty;
                   return (
-                    <tr key={inv.id}>
-                      <td className="px-5 py-3 font-medium">{inv.name}</td>
-                      <td className="px-5 py-3">
-                        <span className={`font-bold ${low ? 'text-rose-600' : 'text-emerald-700'}`}>
+                    <tr key={inv.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-mono font-bold text-slate-700">{inv.sku}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-900">{inv.name}</td>
+                      <td className="px-4 py-3 text-right font-bold">
+                        <span className={low ? 'text-rose-600' : 'text-emerald-700'}>
                           {inv.stockQty.toLocaleString('vi-VN')} {inv.unit}
                         </span>
-                        {low && <span className="ml-2 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">Sắp hết</span>}
                       </td>
-                      <td className="px-5 py-3">
-                        {formatVnd(inv.packPriceVnd)} / {inv.packSize} {inv.unit}
+                      <td className="px-4 py-3 text-right text-slate-500">{inv.minAlertQty.toLocaleString('vi-VN')} {inv.unit}</td>
+                      <td className="px-4 py-3 font-medium">{formatVnd(inv.packPriceVnd)} / {inv.packSize} {inv.unit}</td>
+                      <td className="px-4 py-3">
+                        <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">{inv.catalogVersion}</span>
                       </td>
-                      <td className="px-5 py-3">
-                        <span className="rounded bg-stone-100 px-2 py-0.5 text-xs font-mono text-stone-700">{inv.catalogVersion}</span>
-                      </td>
-                      <td className="px-5 py-3 text-right">
+                      <td className="px-4 py-3 text-right">
                         <button
                           type="button"
-                          onClick={() => notify(restockFromHolding(inv.id, 2, activeProfile.fullName))}
-                          className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500"
+                          onClick={() => setToast(restockFromHolding(inv.id, 2, activeProfile.fullName))}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#0A1628] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
                         >
                           <PackagePlus className="h-3.5 w-3.5" /> Nhập +2 gói
                         </button>
