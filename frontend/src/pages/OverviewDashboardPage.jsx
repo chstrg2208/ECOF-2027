@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Building2, CheckCircle2, Eye, Plus, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BookOpen, Building2, CheckCircle2, Eye, Plus, ShieldCheck } from 'lucide-react';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
@@ -49,6 +49,12 @@ export default function OverviewDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/guide"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+          >
+            <BookOpen className="h-3.5 w-3.5" /> Hướng Dẫn Người Mới
+          </Link>
           <Link
             to="/pos-supply"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"

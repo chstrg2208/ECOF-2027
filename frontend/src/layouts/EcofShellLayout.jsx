@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  BookOpen,
   Coffee,
   GraduationCap,
   LayoutDashboard,
@@ -49,6 +50,7 @@ export default function EcofShellLayout() {
     { to: '/ownership', label: 'Cap-Table & Ví Cổ Phần', icon: PieChart },
     { to: '/academy-cell', label: 'Academy & Nhân Bản Xe', icon: GraduationCap },
     { to: '/governance-ai', label: 'Phê Duyệt & AI Advisor', icon: ShieldCheck, badge: pendingCount > 0 ? pendingCount : null },
+    { to: '/guide', label: 'Hướng Dẫn Sử Dụng', icon: BookOpen },
   ];
 
   return (
@@ -108,6 +110,14 @@ export default function EcofShellLayout() {
         </button>
 
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <Link
+            to="/guide"
+            title="Hướng Dẫn Sử Dụng"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-emerald-700" />
+            <span className="hidden md:inline">Hướng dẫn</span>
+          </Link>
           <span
             className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${
               apiOnline ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-600'

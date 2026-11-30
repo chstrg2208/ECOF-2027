@@ -8,6 +8,7 @@ import PnlWaterfallPage from './pages/PnlWaterfallPage';
 import OwnershipWalletPage from './pages/OwnershipWalletPage';
 import AcademyAndCellPage from './pages/AcademyAndCellPage';
 import GovernanceAndAiPage from './pages/GovernanceAndAiPage';
+import OnboardingGuidePage from './pages/OnboardingGuidePage';
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
               <Route path="ownership" element={<OwnershipWalletPage />} />
               <Route path="academy-cell" element={<AcademyAndCellPage />} />
               <Route path="governance-ai" element={<GovernanceAndAiPage />} />
+              <Route path="guide" element={<OnboardingGuidePage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
