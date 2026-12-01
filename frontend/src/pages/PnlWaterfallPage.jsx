@@ -242,8 +242,15 @@ export default function PnlWaterfallPage() {
                 <div className="flex justify-between"><span>Công ty mẹ (60%):</span><strong className="num">{formatVnd(result.holdingPayoutVnd)}</strong></div>
                 <div className="flex justify-between"><span>Đối tác quản lý (20%):</span><strong className="num">{formatVnd(result.managingPartnerPayoutVnd)}</strong></div>
                 <div className="flex justify-between text-emerald-700"><span>Nhân viên cửa hàng (15%):</span><strong className="num">{formatVnd(result.employeePoolPayoutVnd)}</strong></div>
+                <div className="flex justify-between rounded bg-emerald-50 px-2 py-1 font-semibold text-emerald-900">
+                  <span>Tổng đội ngũ cửa hàng (35%):</span>
+                  <strong className="num">{formatVnd(result.managingPartnerPayoutVnd + result.employeePoolPayoutVnd)}</strong>
+                </div>
                 <div className="flex justify-between text-slate-500"><span>Quỹ nhân tài chưa phân bổ (5%):</span><strong className="num">{formatVnd(result.unallocatedPoolPayoutVnd)}</strong></div>
               </div>
+              <p className="border-t border-slate-100 pt-2 text-[11px] leading-relaxed text-slate-500">
+                Lưu ý (Mục 8): Mô phỏng minh họa, không phải dự báo; chưa tính đầy đủ VAT, vốn lưu động, biến động nhu cầu và nghĩa vụ thuế thực tế. Không cam kết lợi nhuận hoặc hoàn vốn.
+              </p>
             </div>
           </div>
         </div>

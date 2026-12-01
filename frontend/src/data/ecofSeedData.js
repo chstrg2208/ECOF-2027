@@ -23,15 +23,27 @@ export const MENU_ITEMS = [
 ];
 
 export const INITIAL_INVENTORY = [
-  { id: 'beans', sku: 'HOLD-BEANS-01', name: 'Hạt Robusta/Arabica Cầu Đất', unit: 'gram', stockQty: 4800, minAlertQty: 1800, packSize: 1000, packPriceVnd: 240000, catalogVersion: 'v2026.11-PUBLIC' },
-  { id: 'milk', sku: 'HOLD-MILK-02', name: 'Sữa đặc & Sữa tươi thanh trùng', unit: 'ml', stockQty: 9500, minAlertQty: 3500, packSize: 1000, packPriceVnd: 42000, catalogVersion: 'v2026.11-PUBLIC' },
-  { id: 'cups', sku: 'HOLD-CUP-03', name: 'Ly nhựa ECOF 360ml + Nắp + Ống hút', unit: 'bộ', stockQty: 145, minAlertQty: 180, packSize: 100, packPriceVnd: 115000, catalogVersion: 'v2026.11-PUBLIC' },
-  { id: 'syrup', sku: 'HOLD-SYR-04', name: 'Syrup Đào & Cam Sả Đà Lạt', unit: 'ml', stockQty: 3200, minAlertQty: 1200, packSize: 1000, packPriceVnd: 165000, catalogVersion: 'v2026.11-PUBLIC' },
-  { id: 'ice', sku: 'HOLD-ICE-05', name: 'Đá viên tinh khiết chuẩn chuỗi', unit: 'gram', stockQty: 18000, minAlertQty: 5000, packSize: 5000, packPriceVnd: 18000, catalogVersion: 'v2026.11-PUBLIC' },
-  { id: 'sugar', sku: 'HOLD-SUG-06', name: 'Nước đường mía tinh luyện', unit: 'ml', stockQty: 4200, minAlertQty: 1000, packSize: 1000, packPriceVnd: 28000, catalogVersion: 'v2026.11-PUBLIC' },
-  { id: 'sleeve', sku: 'HOLD-SLV-07', name: 'Túi chữ T & Đế giữ nhiệt Kraft', unit: 'cái', stockQty: 220, minAlertQty: 150, packSize: 100, packPriceVnd: 45000, catalogVersion: 'v2026.11-PUBLIC' },
-  { id: 'filter', sku: 'HOLD-FLT-08', name: 'Giấy lọc Cold Brew & Vệ sinh máy', unit: 'tờ', stockQty: 90, minAlertQty: 100, packSize: 50, packPriceVnd: 65000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'beans', category: 'INGREDIENT', sku: 'HOLD-BEANS-01', name: 'Hạt Robusta/Arabica Cầu Đất', unit: 'gram', stockQty: 4800, minAlertQty: 1800, packSize: 1000, packPriceVnd: 240000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'milk', category: 'INGREDIENT', sku: 'HOLD-MILK-02', name: 'Sữa đặc & Sữa tươi thanh trùng', unit: 'ml', stockQty: 9500, minAlertQty: 3500, packSize: 1000, packPriceVnd: 42000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'cups', category: 'INGREDIENT', sku: 'HOLD-CUP-03', name: 'Ly nhựa ECOF 360ml + Nắp + Ống hút', unit: 'bộ', stockQty: 145, minAlertQty: 180, packSize: 100, packPriceVnd: 115000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'syrup', category: 'INGREDIENT', sku: 'HOLD-SYR-04', name: 'Syrup Đào & Cam Sả Đà Lạt', unit: 'ml', stockQty: 3200, minAlertQty: 1200, packSize: 1000, packPriceVnd: 165000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'ice', category: 'INGREDIENT', sku: 'HOLD-ICE-05', name: 'Đá viên tinh khiết chuẩn chuỗi', unit: 'gram', stockQty: 18000, minAlertQty: 5000, packSize: 5000, packPriceVnd: 18000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'sugar', category: 'INGREDIENT', sku: 'HOLD-SUG-06', name: 'Nước đường mía tinh luyện', unit: 'ml', stockQty: 4200, minAlertQty: 1000, packSize: 1000, packPriceVnd: 28000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'sleeve', category: 'INGREDIENT', sku: 'HOLD-SLV-07', name: 'Túi chữ T & Đế giữ nhiệt Kraft', unit: 'cái', stockQty: 220, minAlertQty: 150, packSize: 100, packPriceVnd: 45000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'filter', category: 'INGREDIENT', sku: 'HOLD-FLT-08', name: 'Giấy lọc Cold Brew & Vệ sinh máy', unit: 'tờ', stockQty: 90, minAlertQty: 100, packSize: 50, packPriceVnd: 65000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'espresso-machine', category: 'EQUIPMENT', sku: 'HOLD-EQP-09', name: 'Máy Pha Espresso Áp Suất 9-Bar Chuẩn M1', unit: 'bộ', stockQty: 2, minAlertQty: 1, packSize: 1, packPriceVnd: 18500000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'grinder', category: 'EQUIPMENT', sku: 'HOLD-EQP-10', name: 'Máy Xay Hạt Định Lượng Tự Động', unit: 'bộ', stockQty: 2, minAlertQty: 1, packSize: 1, packPriceVnd: 6200000, catalogVersion: 'v2026.11-PUBLIC' },
+  { id: 'm1-cart-frame', category: 'EQUIPMENT', sku: 'HOLD-EQP-11', name: 'Xe Đẩy Cà Phê Inox Lưu Động M1', unit: 'bộ', stockQty: 1, minAlertQty: 1, packSize: 1, packPriceVnd: 19500000, catalogVersion: 'v2026.11-PUBLIC' },
 ];
+
+export const CHAIN_STRATEGIC_METRICS = {
+  turnoverRatePct: 4.2,
+  industryTurnoverPct: 35,
+  engagementScore: '4,7 / 5,0',
+  internalPromoRatePct: 91,
+  repeatCustomerRatePct: 64,
+  survivalRate24mPct: 100,
+};
 
 export const ACADEMY_COMPETENCIES = [
   '1. Kỹ năng pha chế chuẩn hóa',

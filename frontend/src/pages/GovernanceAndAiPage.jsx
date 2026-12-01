@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Eye, ShieldCheck, X } from 'lucide-react';
+import { Check, Download, Eye, ShieldCheck, X } from 'lucide-react';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
 import AiAdvisorConsole from '../components/AiAdvisorConsole';
@@ -8,7 +8,7 @@ import SlideOverDrawer from '../components/SlideOverDrawer';
 
 export default function GovernanceAndAiPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
-  const { stores, inventory, approvals, auditLogs, cellReplications, decideApproval, restockFromHolding } = useEcofWorkspace();
+  const { stores, inventory, approvals, auditLogs, cellReplications, decideApproval, restockFromHolding, exportStoreAuditBundle } = useEcofWorkspace();
 
   const [view, setView] = useState('pending');
   const [search, setSearch] = useState('');
@@ -134,9 +134,18 @@ export default function GovernanceAndAiPage() {
 
       {view === 'audit' && (
         <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" /> Nhật Ký Kiểm Toán Bất Biến ({filteredLogs.length})
-          </h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" /> Nhật Ký Kiểm Toán Bất Biến ({filteredLogs.length})
+            </h2>
+            <button
+              type="button"
+              onClick={() => setToast(exportStoreAuditBundle(activeStore.code, activeProfile.fullName))}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+            >
+              <Download className="h-3.5 w-3.5" /> Tải Gói Kiểm Toán Độc Lập (.JSON)
+            </button>
+          </div>
           <div className="space-y-2">
             {filteredLogs.map((log) => (
               <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-xs">

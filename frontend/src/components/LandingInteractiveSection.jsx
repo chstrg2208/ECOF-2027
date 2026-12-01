@@ -133,12 +133,21 @@ export default function LandingInteractiveSection({ isAuthenticated }) {
               <div className="flex justify-between py-2.5 text-slate-700"><dt>Trích Quỹ dự phòng riêng của xe (30%)</dt><dd className="num font-semibold">{formatVnd(sim.retainedReserveVnd)}</dd></div>
               <div className="flex justify-between py-2.5 font-bold text-sky-700"><dt>Tổng lợi nhuận chia cổ đông (70%)</dt><dd className="num">{formatVnd(sim.distributableProfitVnd)}</dd></div>
             </dl>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-              <span className="font-medium text-slate-700">
-                Phần chia cho <strong>{selectedRole === 'STORE_MP' ? 'Store Managing Partner' : 'Nhóm Barista'} ({rolePct}%)</strong>:
-              </span>
-              <strong className="num text-lg text-emerald-700">{formatVnd(roleShare)}</strong>
+            <div className="mt-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs sm:text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium text-slate-700">
+                  Phần chia cho <strong>{selectedRole === 'STORE_MP' ? 'Store Managing Partner' : 'Nhóm Barista'} ({rolePct}%)</strong>:
+                </span>
+                <strong className="num text-lg text-emerald-700">{formatVnd(roleShare)}</strong>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
+                <span>Tổng phần đội ngũ quản lý & nhân viên (35% vốn):</span>
+                <strong className="num text-slate-900">{formatVnd(sim.managingPartnerPayoutVnd + sim.employeePoolPayoutVnd)} / tháng</strong>
+              </div>
             </div>
+            <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+              Đây là mô phỏng minh họa, không phải dự báo; chưa tính đầy đủ VAT, vốn lưu động, biến động nhu cầu và nghĩa vụ thuế thực tế. Không cam kết lợi nhuận hoặc hoàn vốn.
+            </p>
           </div>
         </div>
       </section>

@@ -299,10 +299,16 @@ export default function EcofShellLayout() {
 
         <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
           <div className="mx-auto max-w-[1440px]">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-              <span>
-                Đang đăng nhập: <strong className="text-slate-800">{activeProfile.fullName}</strong> ({activeProfile.careerLevel})
-              </span>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center gap-2">
+                <span>
+                  Đang đăng nhập: <strong className="text-slate-900">{activeProfile.fullName}</strong> ({activeProfile.careerLevel})
+                </span>
+                <span className="hidden text-slate-300 sm:inline">|</span>
+                <span className="hidden sm:inline">
+                  Điểm làm việc: <strong className="font-mono text-sky-700">{currentStore?.code}</strong> ({currentStore?.legalStage === 'CO_OWNED_ENTITY' ? 'Đồng sở hữu 60/20/15/5' : 'GĐ 1: Thí điểm chia lời'})
+                </span>
+              </div>
               <span>
                 Lương cứng bảo vệ độc lập:{' '}
                 <strong className="num text-emerald-700">

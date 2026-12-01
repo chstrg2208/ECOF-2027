@@ -11,12 +11,17 @@ export default function PosAndSupplyPage() {
   const { stores, inventory, shiftLogs, sellPosOrder, closeShiftToMonthlyDraft, restockFromHolding, recordInventoryWastage } = useEcofWorkspace();
 
   const [view, setView] = useState('pos');
+  const [supplyCategory, setSupplyCategory] = useState('ALL');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState([]);
   const [toast, setToast] = useState(null);
 
   const activeStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
-  const filteredInventory = inventory.filter((i) => !search.trim() || `${i.sku} ${i.name}`.toLowerCase().includes(search.toLowerCase()));
+  const filteredInventory = inventory.filter(
+    (i) =>
+      (supplyCategory === 'ALL' || i.category === supplyCategory) &&
+      (!search.trim() || `${i.sku} ${i.name}`.toLowerCase().includes(search.toLowerCase())),
+  );
   const filteredShifts = shiftLogs.filter((sh) => !search.trim() || `${sh.storeCode} ${sh.staffName} ${sh.shiftName}`.toLowerCase().includes(search.toLowerCase()));
 
   const addItem = (item) => {
@@ -34,7 +39,7 @@ export default function PosAndSupplyPage() {
   const views = [
     { key: 'pos', label: 'Quầy Bán POS Lite', count: MENU_ITEMS.length },
     { key: 'shifts', label: 'Lịch Sử Chốt Ca', count: shiftLogs.length },
-    { key: 'supply', label: 'Kho BOM & Giá Công Khai Holding', count: inventory.length },
+    { key: 'supply', label: 'Kho BOM, Thiết Bị & Giá Công Khai', count: inventory.length },
   ];
 
   return (
@@ -215,8 +220,28 @@ export default function PosAndSupplyPage() {
 
       {view === 'supply' && (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 px-5 py-3 text-xs text-slate-600">
-            Mọi đơn nhập nguyên liệu từ ECOF Holding áp dụng đúng <strong>Bảng giá công khai niêm yết (Mục 9)</strong> để bảo vệ lợi nhuận cổ đông cửa hàng.
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 text-xs text-slate-600">
+            <span>
+              Mọi đơn nhập nguyên liệu & thiết bị từ ECOF Holding áp dụng đúng <strong>Bảng giá công khai niêm yết (Mục 9 & 12)</strong>.
+            </span>
+            <div className="inline-flex gap-1.5">
+              {[
+                ['ALL', `Tất cả (${inventory.length})`],
+                ['INGREDIENT', `Nguyên liệu & Bao bì (${inventory.filter((i) => i.category === 'INGREDIENT').length})`],
+                ['EQUIPMENT', `Thiết bị chuẩn hóa (${inventory.filter((i) => i.category === 'EQUIPMENT').length})`],
+              ].map(([catKey, catLabel]) => (
+                <button
+                  key={catKey}
+                  type="button"
+                  onClick={() => setSupplyCategory(catKey)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    supplyCategory === catKey ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {catLabel}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">

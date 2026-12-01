@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Coffee, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { useRoleDemo } from '../context/RoleDemoContext';
+import LandingEcosystemAndVision from '../components/LandingEcosystemAndVision';
 import LandingInteractiveSection from '../components/LandingInteractiveSection';
 
 const STORE_FORMATS = [
@@ -10,6 +11,7 @@ const STORE_FORMATS = [
     team: '1–2 nhân sự',
     space: 'Xe lưu động bán mang đi',
     capital: '40 – 80 triệu đ',
+    scalePct: 14,
     highlight: 'Ưu tiên giai đoạn đầu · Hòa vốn ~62 ly/ngày',
   },
   {
@@ -18,6 +20,7 @@ const STORE_FORMATS = [
     team: '2–4 nhân sự',
     space: '8 – 20 m²',
     capital: '100 – 200 triệu đ',
+    scalePct: 34,
     highlight: 'Mở rộng khu văn phòng, đại học',
   },
   {
@@ -26,6 +29,7 @@ const STORE_FORMATS = [
     team: '4–8 nhân sự',
     space: '40 – 80 m²',
     capital: '300 – 600 triệu đ',
+    scalePct: 95,
     highlight: 'Điểm bán cộng đồng do Area Partner dẫn dắt',
   },
 ];
@@ -77,7 +81,7 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <section className="bg-[#0A1628] py-14 text-white sm:py-20">
+      <section className="border-b border-slate-800 bg-[#0A1628] py-14 text-white sm:py-20">
         <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <h1 className="text-3xl font-bold leading-tight sm:text-5xl">
@@ -101,6 +105,12 @@ export default function LandingPage() {
               >
                 <SlidersHorizontal className="h-4 w-4" /> Tính Thử Lợi Nhuận Xe M1
               </a>
+            </div>
+
+            <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-800 pt-4 text-xs text-slate-200">
+              <span>12 điểm bán thí điểm (M1/M2/M3)</span>
+              <span>Điểm hòa vốn M1: <strong className="num text-sky-300">62 ly/ngày</strong></span>
+              <span>Bảo vệ lương cứng <strong className="num text-emerald-300">100%</strong></span>
             </div>
           </div>
 
@@ -128,7 +138,11 @@ export default function LandingPage() {
               ))}
             </dl>
 
-            <div className="mt-5 grid grid-cols-3 gap-2 border-t border-slate-800 pt-4 text-center text-xs">
+            <div className="mt-4 rounded-xl border border-emerald-800/70 bg-emerald-950/60 px-3.5 py-2.5 text-xs text-emerald-200">
+              Kịch bản 100 ly/ngày: Nhóm quản lý & nhân viên (35% vốn) nhận thêm khoảng <strong className="num text-white">2,61 triệu đ/tháng</strong> ngoài lương.
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-800 pt-4 text-center text-xs">
               <div>
                 <div className="text-slate-300">Vốn xe M1</div>
                 <div className="num mt-0.5 font-bold text-white">60 triệu</div>
@@ -171,7 +185,12 @@ export default function LandingPage() {
                     <span className="font-mono font-bold text-sky-700">{fmt.code}</span> · <strong className="text-slate-900">{fmt.name}</strong>
                   </td>
                   <td className="px-4 py-4 text-slate-700">{fmt.team} · {fmt.space}</td>
-                  <td className="num px-4 py-4 font-bold text-slate-900">{fmt.capital}</td>
+                  <td className="px-4 py-4">
+                    <div className="num font-bold text-slate-900">{fmt.capital}</div>
+                    <div className="mt-1.5 h-1.5 w-28 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-sky-600" style={{ width: `${fmt.scalePct}%` }} />
+                    </div>
+                  </td>
                   <td className="px-5 py-4 text-slate-600">{fmt.highlight}</td>
                 </tr>
               ))}
@@ -180,6 +199,7 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <LandingEcosystemAndVision />
       <LandingInteractiveSection isAuthenticated={isAuthenticated} />
     </div>
   );

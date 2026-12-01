@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, Lock, Printer, QrCode, Send, ShieldAlert, Unlock } from 'lucide-react';
+import { Download, Eye, Lock, Printer, QrCode, Scale, Send, ShieldAlert, Unlock } from 'lucide-react';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
@@ -18,7 +18,7 @@ const HOLDER_BAR_COLORS = {
 
 export default function OwnershipWalletPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
-  const { stores, capTables, ledgerEntries, submitApprovalProposal } = useEcofWorkspace();
+  const { stores, capTables, ledgerEntries, submitApprovalProposal, exportStoreAuditBundle } = useEcofWorkspace();
 
   const [view, setView] = useState('captable');
   const [search, setSearch] = useState('');
@@ -319,6 +319,81 @@ export default function OwnershipWalletPage() {
               <button type="button" onClick={handleSubmitBuyback} className="rounded-lg bg-[#0A1628] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
                 Tạo Hồ Sơ Mua Lại Vốn Gửi Duyệt
               </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <Scale className="h-4 w-4 text-sky-700" /> Chuyển Đổi Pháp Lý 2 Giai Đoạn (Mục 13)
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Không đánh đồng thưởng lợi nhuận với sở hữu vốn. Giai đoạn 1 thử nghiệm chia sẻ lợi nhuận tại điểm bán công ty mẹ; khi đạt chuẩn mới chuyển sang pháp nhân đồng sở hữu 60/20/15/5.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-xs">
+                <span>
+                  Trạng thái <strong>{activeStore.code}</strong>:{' '}
+                  <strong className={activeStore.legalStage === 'CO_OWNED_ENTITY' ? 'text-emerald-700' : 'text-sky-700'}>
+                    {activeStore.legalStage === 'CO_OWNED_ENTITY' ? 'CO_OWNED_ENTITY (Pháp nhân Đồng sở hữu)' : 'PROFIT_SHARING_PILOT (Thí điểm chia lời)'}
+                  </strong>
+                </span>
+                {activeStore.legalStage === 'PROFIT_SHARING_PILOT' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setToast(
+                        submitApprovalProposal({
+                          storeCode: activeStore.code,
+                          requestType: 'LEGAL_STAGE_UPGRADE',
+                          title: `Chuyển đổi pháp lý ${activeStore.code} sang Đồng sở hữu (60/20/15/5)`,
+                          summary: `Nâng cấp từ PROFIT_SHARING_PILOT lên CO_OWNED_ENTITY kèm hợp đồng nhượng quyền nội bộ.`,
+                          makerProfile: activeProfile,
+                          evidenceRef: `LEGAL-UPG-${activeStore.code}`,
+                          payload: { nextStage: 'CO_OWNED_ENTITY' },
+                        }),
+                      )
+                    }
+                    className="rounded-lg bg-[#0A1628] px-3 py-1.5 font-semibold text-white hover:bg-slate-800"
+                  >
+                    Đề xuất lên Đồng sở hữu
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="text-base font-bold text-slate-900">Đóng Cửa / Tranh Chấp & Kiểm Tra Độc Lập (Mục 13)</h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Khi đóng cửa hoặc phát sinh tranh chấp, toàn bộ Cap-Table, bút toán Append-Only và chứng từ SHA-256 được đóng gói xuất ra cho kiểm toán viên độc lập đối soát.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setToast(exportStoreAuditBundle(activeStore.code, activeProfile.fullName))}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                >
+                  <Download className="h-3.5 w-3.5" /> Xuất Gói Kiểm Toán Độc Lập (.JSON)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setToast(
+                      submitApprovalProposal({
+                        storeCode: activeStore.code,
+                        requestType: 'DISPUTE_AUDIT',
+                        title: `Yêu cầu kiểm tra độc lập & đối soát tài sản — ${activeStore.code}`,
+                        summary: `Kích hoạt rà soát độc lập công nợ, quỹ dự phòng ${formatVnd(activeStore.reserveFundBalanceVnd)} và quyền lợi cổ đông.`,
+                        makerProfile: activeProfile,
+                        evidenceRef: `INDEP-AUDIT-${activeStore.code}`,
+                        payload: {},
+                      }),
+                    )
+                  }
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Lập Hồ Sơ Đối Soát Độc Lập
+                </button>
+              </div>
             </div>
           </div>
         </div>

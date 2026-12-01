@@ -27,6 +27,8 @@
 | `/pos-supply` (`Báo hao hụt`) | `POST /api/v1/stores/{code}/inventory/wastage` | `{ ingredientId, qty, reason }` | Trừ kho (`>= 0`) và ghi nhận chứng từ hao hụt vào `ImmutableAuditLog`. |
 | `/governance-ai` (`Duyệt chi`) | `GET /api/v1/governance/approvals` & `GET /api/v1/governance/audit-logs` | `?status=PENDING` | Trả danh sách hồ sơ chờ duyệt và nhật ký kiểm toán kèm `sha256Hash`. |
 | `/governance-ai` (`Approve / Reject`) | `POST /api/v1/governance/approvals/{id}/decide` | `{ decision: "APPROVED" \| "REJECTED" }` | **Bắt buộc kiểm tra `makerUserId != checkerUserId`** và quyền `HOLDING_ADMIN`; nếu `APPROVED`, gọi transaction ghi sổ cái tương ứng. |
+| `/ownership` & `/governance-ai` (`Kiểm tra độc lập`) | `GET /api/v1/governance/independent-audit-export?storeCode=` | Query `storeCode` | Trả trọn bộ JSON (Store, Cap-Table `100%`, Ledger, Approvals, Audit Hash) phục vụ kiểm toán độc lập (Mục 13). |
+| `/dashboard` (`Lộ Trình 36 Tháng & Nguồn thu Holding`) | `GET /api/v1/holding/revenue-summary` | Query optional `month` | Trả 3 dòng nguồn thu Holding (`Phí 5%`, `Biên cung ứng nguyên liệu & thiết bị`, `Cổ tức 60%`) + 7 KPI chiến lược (Mục 9 & 14). |
 
 ---
 
@@ -36,7 +38,8 @@
 | `/pnl-waterfall` (`Mô phỏng`) | `POST /api/v1/pnl/simulate` *(Đã có Base)* | `{ cupsPerDay, pricePerCupVnd, operatingDays, ... }` | Trả kết quả hòa vốn `~62 ly/ngày`, quỹ dự phòng `30%`, chia `70%` (`60/20/15/5`), lỗ $\rightarrow$ chia `0đ`, lương `100%`. |
 | `/pnl-waterfall` (`Chốt tháng`) | `POST /api/v1/stores/{code}/pnl-closings` | `{ cupsPerDay, evidenceRef, reserveAddVnd, distributableVnd }` | Tạo hồ sơ `PNL_CLOSING` trạng thái `PENDING` sang `audit_approvals`. Khi Checker duyệt mới cộng quỹ `30%` và ví cổ đông `70%`. |
 | `/ownership` (`Sổ cái`) | `GET /api/v1/stores/{code}/ledger` | Query param `?search=` | Trả lịch sử biến động vốn `Append-Only` (`DIRECT_INVESTMENT`, `SWEAT_EQUITY`, `PROFIT_REINVESTMENT`, `MATCHING_CONTRIBUTION`, `VESTING_UNLOCK`, `GOOD_LEAVER_BUYBACK`, `CAPITAL_CALL`). |
-| `/ownership` (`Góp vốn / Mua lại / Chống pha loãng`) | `POST /api/v1/ownership/proposals` | `{ storeCode, requestType, mechanism, pctDelta, matchingPctDelta, addedCapitalVnd, evidenceRef }` | Kiểm tra không cho `ASSOCIATE` mở ví; đưa vào `audit_approvals` (`PENDING`). Hỗ trợ `VESTING_UNLOCK`, `CAPITAL_CALL` (Pro-rata), `LEAVER_BUYBACK`. |
+| `/ownership` (`Góp vốn / Mua lại / Chống pha loãng`) | `POST /api/v1/ownership/proposals` | `{ storeCode, requestType, mechanism, pctDelta, matchingPctDelta, addedCapitalVnd, evidenceRef }` | Kiểm tra không cho `ASSOCIATE` mở ví; đưa vào `audit_approvals` (`PENDING`). Hỗ trợ `VESTING_UNLOCK`, `CAPITAL_CALL` (Pro-rata), `LEAVER_BUYBACK`, `DISPUTE_AUDIT`. |
+| `/ownership` (`Lên Đồng sở hữu`) | `POST /api/v1/stores/{code}/legal-upgrade` | `{ targetStage: "CO_OWNED_ENTITY", evidenceRef }` | Tạo đề xuất chuyển đổi 2 giai đoạn `PROFIT_SHARING_PILOT` $\rightarrow$ `CO_OWNED_ENTITY` (`60/20/15/5`, Mục 13). |
 | `/ownership` (`VietQR Modal`) | `POST /api/v1/payments/payos/webhook` | `{ storeCode, txCode, amountVnd, description }` | Xác thực chữ ký webhook thanh toán VietQR, trả mã `txCode` hợp lệ gắn vào chứng từ. |
 
 ---

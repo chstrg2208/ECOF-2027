@@ -7,6 +7,7 @@ import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
 import CreateStoreModal from '../components/CreateStoreModal';
 import SavedViewTabs from '../components/SavedViewTabs';
 import SlideOverDrawer from '../components/SlideOverDrawer';
+import StrategicKpiAndHoldingPanel from '../components/StrategicKpiAndHoldingPanel';
 
 const FORMAT_LABELS = { M1_CART: 'M1 Xe Cà Phê', M2_KIOSK: 'M2 Micro Kiosk', M3_STORE: 'M3 Community Store' };
 
@@ -34,9 +35,6 @@ export default function OverviewDashboardPage() {
   const totalReserve = stores.reduce((sum, s) => sum + s.reserveFundBalanceVnd, 0);
   const pendingApprovals = approvals.filter((a) => a.status === 'PENDING');
   const lowStockCount = inventory.filter((i) => i.stockQty <= i.minAlertQty).length;
-  const aboveBreakEvenPct = Math.round((stores.filter((s) => s.avgCupsPerDay >= 62).length / Math.max(1, stores.length)) * 100);
-  const partnerRatePct = Math.round((staffAcademy.filter((st) => st.equityPct > 0).length / Math.max(1, staffAcademy.length)) * 100);
-  const readySuccessors = staffAcademy.filter((st) => st.signedOff.filter(Boolean).length >= 7).length;
 
   const views = [
     { key: 'all', label: 'Tất Cả Cửa Hàng', count: stores.length },
@@ -123,54 +121,7 @@ export default function OverviewDashboardPage() {
       />
 
       {view === 'roadmap36m' ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="text-xs text-slate-500">Tỷ lệ cửa hàng vượt 62 ly/ngày</div>
-              <div className="num mt-1 text-2xl font-bold text-emerald-700">{aboveBreakEvenPct}%</div>
-              <div className="mt-1 text-xs text-slate-500">{stores.filter((s) => s.avgCupsPerDay >= 62).length} / {stores.length} điểm có lãi</div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="text-xs text-slate-500">Tỷ lệ nhân sự có cổ phần</div>
-              <div className="num mt-1 text-2xl font-bold text-sky-700">{partnerRatePct}%</div>
-              <div className="mt-1 text-xs text-slate-500">Gắn bó dài hạn theo Mục 14</div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="text-xs text-slate-500">Ứng viên sẵn sàng kế nhiệm</div>
-              <div className="num mt-1 text-2xl font-bold text-slate-900">{readySuccessors} người</div>
-              <div className="mt-1 text-xs text-slate-500">Đạt từ 7/8 chứng chỉ Academy trở lên</div>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="text-xs text-slate-500">Số điểm bán hiện hữu</div>
-              <div className="num mt-1 text-2xl font-bold text-slate-900">{stores.length} / 30</div>
-              <div className="mt-1 text-xs text-slate-500">Tiến độ Giai đoạn 3 (Tháng 13–24)</div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {[
-              { phase: 'Tháng 1–6 (GĐ 1)', target: 3, title: 'Kiểm chứng Unit Economics', desc: 'Tối ưu 62 ly/ngày, chuẩn hóa xe M1 60 triệu và BOM kho.' },
-              { phase: 'Tháng 7–12 (GĐ 2)', target: 10, title: 'Thử nghiệm Đồng sở hữu', desc: 'Vận hành quỹ dự phòng 30%, chia 70% và Academy 8 năng lực.' },
-              { phase: 'Tháng 13–24 (GĐ 3)', target: 30, title: 'Nhân bản tế bào nội bộ', desc: 'Tách tế bào khi có kế nhiệm 8/8, nâng cấp M2 Kiosk & M3 Store.' },
-              { phase: 'Tháng 25–36 (GĐ 4)', target: 100, title: 'Mở rộng theo cụm (Area)', desc: 'Phát triển cụm 100 điểm bán do Area Partner điều hành.' },
-            ].map((item) => {
-              const pct = Math.min(100, Math.round((stores.length / item.target) * 100));
-              return (
-                <div key={item.phase} className="rounded-xl border border-slate-200 bg-white p-4">
-                  <div className="flex items-center justify-between text-xs font-bold text-sky-700">
-                    <span>{item.phase}</span>
-                    <span className="num">{Math.min(stores.length, item.target)} / {item.target} xe</span>
-                  </div>
-                  <div className="mt-1.5 text-sm font-bold text-slate-900">{item.title}</div>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.desc}</p>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div className="h-full rounded-full bg-emerald-600" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <StrategicKpiAndHoldingPanel stores={stores} staffAcademy={staffAcademy} />
       ) : (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white xl:col-span-2">

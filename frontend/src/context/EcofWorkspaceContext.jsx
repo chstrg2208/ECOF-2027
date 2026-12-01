@@ -9,9 +9,9 @@ import {
   INITIAL_SHIFT_LOGS,
   INITIAL_STAFF_ACADEMY,
 } from '../data/ecofExtendedSeed';
-import { applyApprovedEquityEffects, buildAuditHash, buildNewStoreAndCapTable, nowTimestamp } from './ecofWorkspaceActions';
+import { applyApprovedEquityEffects, buildAuditHash, buildNewStoreAndCapTable, downloadIndependentAuditBundle, nowTimestamp } from './ecofWorkspaceActions';
 
-const STORAGE_KEY = 'ecof_2027_workspace_v2';
+const STORAGE_KEY = 'ecof_2027_workspace_v3';
 
 function createInitialState() {
   return {
@@ -338,6 +338,18 @@ export function EcofWorkspaceProvider({ children }) {
     return { ok: true, message: `Đã tạo hồ sơ ${newCard.code} (${newCard.title}) trên Pipeline Nhân Bản.` };
   };
 
+  const exportStoreAuditBundle = (storeCode, actorName) => {
+    const bundle = downloadIndependentAuditBundle(storeCode, state);
+    setState((prev) => ({
+      ...prev,
+      auditLogs: [
+        { id: `aud-${Date.now()}`, timestamp: nowTimestamp(), actor: actorName, action: `Xuất gói Kiểm toán Độc lập (Mục 13) cho ${bundle.store?.code}`, evidenceRef: `INDEP-AUDIT-${bundle.store?.code}`, hash: buildAuditHash() },
+        ...prev.auditLogs,
+      ],
+    }));
+    return { ok: true, message: `Đã tạo và tải gói kiểm toán độc lập ecof-independent-audit-${bundle.store?.code}.json (${bundle.ledgerEntries.length} bút toán).` };
+  };
+
   return (
     <EcofWorkspaceContext.Provider
       value={{
@@ -357,6 +369,7 @@ export function EcofWorkspaceProvider({ children }) {
         submitAcademyQuizScore,
         advanceCellStage,
         createCellReplicationProposal,
+        exportStoreAuditBundle,
       }}
     >
       {children}
