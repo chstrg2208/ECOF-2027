@@ -1,4 +1,6 @@
-import { CheckCircle2, Copy, QrCode, X } from 'lucide-react';
+import { useState } from 'react';
+import { Check, CheckCircle2, Copy, QrCode, X } from 'lucide-react';
+import useModalEscape from '../hooks/useModalEscape';
 import { formatVnd } from '../services/ecofApi';
 
 function buildMatrixBits(seedText) {
@@ -18,11 +20,24 @@ function buildMatrixBits(seedText) {
 }
 
 export default function VietQrPaymentModal({ open, onClose, storeCode, amountVnd, description, onConfirmed }) {
+  const [copied, setCopied] = useState(false);
+  useModalEscape(open, onClose);
+
   if (!open) return null;
 
   const memo = description || `ECOF ${storeCode} GOPVON`;
   const txCode = `PAYOS-QR-${Date.now().toString().slice(-6)}`;
   const matrix = buildMatrixBits(`${storeCode}-${amountVnd}-${memo}`);
+
+  const handleCopy = () => {
+    try {
+      navigator.clipboard?.writeText(memo);
+    } catch {
+      // Clipboard may be unavailable in insecure contexts.
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
 
   const handleConfirm = () => {
     onConfirmed(txCode);
@@ -31,13 +46,13 @@ export default function VietQrPaymentModal({ open, onClose, storeCode, amountVnd
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={onClose}>
-      <div className="animate-panel-in w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Cổng Thanh Toán VietQR / PayOS" className="animate-panel-in w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
             <QrCode className="h-4 w-4 text-sky-700" />
             <h2 className="text-base font-bold text-slate-900">Cổng Thanh Toán VietQR / PayOS</h2>
           </div>
-          <button type="button" onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <button type="button" onClick={onClose} aria-label="Đóng cổng VietQR" className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -50,10 +65,20 @@ export default function VietQrPaymentModal({ open, onClose, storeCode, amountVnd
           </svg>
           <div className="num mt-3 text-xl font-bold text-sky-700">{formatVnd(amountVnd)}</div>
           <div className="mt-1 text-xs font-medium text-slate-600">Tài khoản: QUY DONG SO HUU ECOF ({storeCode})</div>
-          <div className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] text-slate-700">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] text-slate-700 hover:border-sky-400 hover:bg-sky-50"
+          >
             <span>{memo}</span>
-            <Copy className="h-3 w-3 text-slate-400" />
-          </div>
+            {copied ? (
+              <span className="inline-flex items-center gap-1 font-sans font-semibold text-emerald-700">
+                <Check className="h-3 w-3" /> Đã sao chép
+              </span>
+            ) : (
+              <Copy className="h-3 w-3 text-slate-400" />
+            )}
+          </button>
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-slate-500">

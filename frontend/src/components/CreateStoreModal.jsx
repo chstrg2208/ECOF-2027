@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Building2, X } from 'lucide-react';
+import useModalEscape from '../hooks/useModalEscape';
 import { formatVnd } from '../services/ecofApi';
 
 const FORMAT_CAPITAL = { M1_CART: 60000000, M2_KIOSK: 150000000, M3_STORE: 450000000 };
 
-export default function CreateStoreModal({ open, onClose, actorProfile, onCreateStore }) {
+export default function CreateStoreModal({ open, onClose, actorProfile, existingCount = 12, onCreateStore }) {
   const [code, setCode] = useState('M1-HCM-013');
   const [name, setName] = useState('Xe Cà Phê ECOF Hai Bà Trưng');
   const [district, setDistrict] = useState('Quận 3, TP.HCM');
@@ -13,6 +14,17 @@ export default function CreateStoreModal({ open, onClose, actorProfile, onCreate
   const [managerName, setManagerName] = useState('Nguyễn Hoàng Nam');
   const [investedCapitalVnd, setInvestedCapitalVnd] = useState(60000000);
   const [error, setError] = useState('');
+
+  useModalEscape(open, () => onClose());
+
+  useEffect(() => {
+    if (open) {
+      const nextNum = String(existingCount + 1).padStart(3, '0');
+      const prefix = storeFormat === 'M2_KIOSK' ? 'M2' : storeFormat === 'M3_STORE' ? 'M3' : 'M1';
+      setCode(`${prefix}-HCM-${nextNum}`);
+      setError('');
+    }
+  }, [open, existingCount, storeFormat]);
 
   if (!open) return null;
 

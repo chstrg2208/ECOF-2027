@@ -268,26 +268,37 @@ export default function PnlWaterfallPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredStores.map((s) => (
-                <tr key={s.code} className="hover:bg-slate-50">
-                  <td className="px-4 py-3">
-                    <span className="font-mono font-bold text-sky-700">{s.code}</span> · <strong className="text-slate-900">{s.name}</strong>
-                  </td>
-                  <td className={`px-4 py-3 text-right font-bold ${s.avgCupsPerDay < 62 ? 'text-rose-600' : 'text-slate-800'}`}>{s.avgCupsPerDay}</td>
-                  <td className="px-4 py-3 text-right font-semibold">{formatVnd(s.accumulatedRevenueVnd)}</td>
-                  <td className="px-4 py-3 text-right text-emerald-700">{formatVnd(s.laborCostVnd)}</td>
-                  <td className="px-4 py-3 text-right">{formatVnd(s.reserveFundBalanceVnd)}</td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => loadStoreToPnl(s)}
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50"
-                    >
-                      Nạp chốt sổ
+              {filteredStores.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="px-4 py-8 text-center text-xs text-slate-500">
+                    Không tìm thấy cửa hàng khớp từ khóa.{' '}
+                    <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
+                      Xóa bộ lọc
                     </button>
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredStores.map((s) => (
+                  <tr key={s.code} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <span className="font-mono font-bold text-sky-700">{s.code}</span> · <strong className="text-slate-900">{s.name}</strong>
+                    </td>
+                    <td className={`px-4 py-3 text-right font-bold ${s.avgCupsPerDay < 62 ? 'text-rose-600' : 'text-slate-800'}`}>{s.avgCupsPerDay}</td>
+                    <td className="px-4 py-3 text-right font-semibold">{formatVnd(s.accumulatedRevenueVnd)}</td>
+                    <td className="px-4 py-3 text-right text-emerald-700">{formatVnd(s.laborCostVnd)}</td>
+                    <td className="px-4 py-3 text-right">{formatVnd(s.reserveFundBalanceVnd)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => loadStoreToPnl(s)}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50"
+                      >
+                        Nạp chốt sổ
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

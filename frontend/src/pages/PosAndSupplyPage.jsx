@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, CheckCircle2, MinusCircle, PackagePlus, ShoppingBag, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Minus, MinusCircle, PackagePlus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { MENU_ITEMS } from '../data/ecofSeedData';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
@@ -30,6 +30,14 @@ export default function PosAndSupplyPage() {
       if (found) return prev.map((l) => (l.item.id === item.id ? { ...l, qty: l.qty + 1 } : l));
       return [...prev, { item, qty: 1 }];
     });
+  };
+
+  const updateItemQty = (itemId, delta) => {
+    setCart((prev) =>
+      prev
+        .map((l) => (l.item.id === itemId ? { ...l, qty: l.qty + delta } : l))
+        .filter((l) => l.qty > 0),
+    );
   };
 
   const cartTotal = cart.reduce((s, l) => s + l.item.priceVnd * l.qty, 0);
@@ -148,19 +156,38 @@ export default function PosAndSupplyPage() {
               ) : (
                 <div className="mt-3 space-y-2.5">
                   {cart.map((l) => (
-                    <div key={l.item.id} className="flex items-center justify-between text-sm">
-                      <div>
-                        <div className="font-semibold text-slate-800">{l.item.name}</div>
-                        <div className="num text-xs text-slate-500">{l.qty} × {formatVnd(l.item.priceVnd)}</div>
+                    <div key={l.item.id} className="flex items-center justify-between gap-2 text-sm">
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold text-slate-800">{l.item.name}</div>
+                        <div className="num text-xs text-slate-500">{formatVnd(l.item.priceVnd * l.qty)}</div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setCart((prev) => prev.filter((x) => x.item.id !== l.item.id))}
-                        aria-label={`Xóa ${l.item.name}`}
-                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => updateItemQty(l.item.id, -1)}
+                          aria-label={`Giảm ${l.item.name}`}
+                          className="flex h-6 w-6 items-center justify-center rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="num w-6 text-center text-xs font-bold text-slate-900">{l.qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateItemQty(l.item.id, 1)}
+                          aria-label={`Tăng ${l.item.name}`}
+                          className="flex h-6 w-6 items-center justify-center rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCart((prev) => prev.filter((x) => x.item.id !== l.item.id))}
+                          aria-label={`Xóa ${l.item.name}`}
+                          className="ml-0.5 rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -203,16 +230,27 @@ export default function PosAndSupplyPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredShifts.map((sh) => (
-                <tr key={sh.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-mono font-bold text-sky-700">{sh.storeCode}</td>
-                  <td className="px-4 py-3 font-medium text-slate-900">{sh.shiftName}</td>
-                  <td className="px-4 py-3 text-slate-700">{sh.staffName}</td>
-                  <td className="px-4 py-3 text-right font-bold">{sh.cups} ly</td>
-                  <td className="px-4 py-3 text-right font-semibold text-emerald-700">{formatVnd(sh.revenueVnd)}</td>
-                  <td className="px-4 py-3 text-slate-500">{sh.closedAt}</td>
+              {filteredShifts.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="px-4 py-8 text-center text-xs text-slate-500">
+                    Không tìm thấy ca bán phù hợp.{' '}
+                    <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
+                      Xóa bộ lọc
+                    </button>
+                  </td>
                 </tr>
-              ))}
+              ) : (
+                filteredShifts.map((sh) => (
+                  <tr key={sh.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-mono font-bold text-sky-700">{sh.storeCode}</td>
+                    <td className="px-4 py-3 font-medium text-slate-900">{sh.shiftName}</td>
+                    <td className="px-4 py-3 text-slate-700">{sh.staffName}</td>
+                    <td className="px-4 py-3 text-right font-bold">{sh.cups} ly</td>
+                    <td className="px-4 py-3 text-right font-semibold text-emerald-700">{formatVnd(sh.revenueVnd)}</td>
+                    <td className="px-4 py-3 text-slate-500">{sh.closedAt}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -257,43 +295,61 @@ export default function PosAndSupplyPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredInventory.map((inv) => {
-                  const low = inv.stockQty <= inv.minAlertQty;
-                  return (
-                    <tr key={inv.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 font-mono font-bold text-slate-700">{inv.sku}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-900">{inv.name}</td>
-                      <td className="px-4 py-3 text-right font-bold">
-                        <span className={low ? 'text-rose-600' : 'text-emerald-700'}>
-                          {inv.stockQty.toLocaleString('vi-VN')} {inv.unit}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right text-slate-500">{inv.minAlertQty.toLocaleString('vi-VN')} {inv.unit}</td>
-                      <td className="px-4 py-3 font-medium">{formatVnd(inv.packPriceVnd)} / {inv.packSize} {inv.unit}</td>
-                      <td className="px-4 py-3">
-                        <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">{inv.catalogVersion}</span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setToast(recordInventoryWastage(inv.id, inv.packSize, 'Hao hụt pha chế / Hết hạn ca', activeProfile.fullName))}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                          >
-                            <MinusCircle className="h-3.5 w-3.5" /> Báo hao hụt
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setToast(restockFromHolding(inv.id, 2, activeProfile.fullName))}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#0A1628] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-                          >
-                            <PackagePlus className="h-3.5 w-3.5" /> Nhập +2 gói
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {filteredInventory.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
+                      Không tìm thấy nguyên liệu/thiết bị khớp bộ lọc.{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearch('');
+                          setSupplyCategory('ALL');
+                        }}
+                        className="font-semibold text-sky-700 underline"
+                      >
+                        Xóa bộ lọc
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredInventory.map((inv) => {
+                    const low = inv.stockQty <= inv.minAlertQty;
+                    return (
+                      <tr key={inv.id} className="hover:bg-slate-50">
+                        <td className="px-4 py-3 font-mono font-bold text-slate-700">{inv.sku}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">{inv.name}</td>
+                        <td className="px-4 py-3 text-right font-bold">
+                          <span className={low ? 'text-rose-600' : 'text-emerald-700'}>
+                            {inv.stockQty.toLocaleString('vi-VN')} {inv.unit}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right text-slate-500">{inv.minAlertQty.toLocaleString('vi-VN')} {inv.unit}</td>
+                        <td className="px-4 py-3 font-medium">{formatVnd(inv.packPriceVnd)} / {inv.packSize} {inv.unit}</td>
+                        <td className="px-4 py-3">
+                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">{inv.catalogVersion}</span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setToast(recordInventoryWastage(inv.id, inv.packSize, 'Hao hụt pha chế / Hết hạn ca', activeProfile.fullName))}
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                            >
+                              <MinusCircle className="h-3.5 w-3.5" /> Báo hao hụt
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setToast(restockFromHolding(inv.id, 2, activeProfile.fullName))}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#0A1628] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                            >
+                              <PackagePlus className="h-3.5 w-3.5" /> Nhập +2 gói
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>

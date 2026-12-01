@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Award, CheckCircle2, GitBranch, X } from 'lucide-react';
+import useModalEscape from '../hooks/useModalEscape';
 
 const QUIZ_QUESTIONS = [
   {
@@ -47,6 +48,8 @@ export default function AcademyQuizAndCellModal({
   const [storeFormat, setStoreFormat] = useState('M1_CART');
   const [capitalVnd, setCapitalVnd] = useState(60000000);
   const [cellError, setCellError] = useState('');
+
+  useModalEscape(open, () => onClose());
 
   if (!open) return null;
 

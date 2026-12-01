@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Coffee, KeyRound, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Coffee, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from 'lucide-react';
+import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
 import { useRoleDemo } from '../context/RoleDemoContext';
 
 const GUARANTEES = [
@@ -12,9 +13,11 @@ const GUARANTEES = [
 
 export default function LoginPage() {
   const { profiles, loginByEmail, quickSwitchRole, activeKey, isAuthenticated } = useRoleDemo();
+  const { apiOnline } = useEcofWorkspace();
   const navigate = useNavigate();
   const [email, setEmail] = useState('admin@ecof.vn');
-  const [password, setPassword] = useState('ecof2027');
+  const [password, setPassword] = useState('Ecof@2027');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -31,14 +34,20 @@ export default function LoginPage() {
     navigate('/dashboard');
   };
 
-  const handleQuickLogin = (profile) => {
-    quickSwitchRole(profile.key);
+  const handleQuickLogin = async (profile) => {
+    setError('');
+    setSubmitting(true);
+    const res = await loginByEmail(profile.email, 'Ecof@2027');
+    setSubmitting(false);
+    if (!res.ok) {
+      quickSwitchRole(profile.key);
+    }
     navigate('/dashboard');
   };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] px-4 py-8">
-      <div className="grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:grid-cols-5">
+      <div className="grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white md:grid-cols-5">
         <div className="flex flex-col justify-between bg-[#0A1628] p-7 text-white md:col-span-2">
           <div>
             <div className="flex items-center gap-2.5">
@@ -77,7 +86,17 @@ export default function LoginPage() {
         </div>
 
         <div className="p-7 md:col-span-3">
-          <h2 className="text-lg font-bold text-slate-900">Đăng Nhập Hệ Thống Quản Trị</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-slate-900">Đăng Nhập Hệ Thống Quản Trị</h2>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                apiOnline ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-50 text-slate-600'
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${apiOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              {apiOnline ? 'API :8080 Sẵn sàng (JWT)' : 'Offline CRM · Mật khẩu mẫu: Ecof@2027'}
+            </span>
+          </div>
           <p className="mt-1 text-xs text-slate-500">
             Hỗ trợ xác thực JWT qua Spring Boot (`/api/v1/auth/login`) hoặc chế độ trình diễn nội bộ khi offline.
           </p>
@@ -102,12 +121,20 @@ export default function LoginPage() {
               <div className="relative mt-1">
                 <Lock className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 py-2 pr-3 pl-9 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 py-2 pr-10 pl-9 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  className="absolute top-1.5 right-2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </label>
 

@@ -21,12 +21,13 @@ import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
 import CommandPaletteModal from '../components/CommandPaletteModal';
 
 export default function EcofShellLayout() {
-  const { activeKey, setActiveKey, activeProfile, profiles, activeStoreCode, setActiveStoreCode, isAuthenticated, logout } = useRoleDemo();
+  const { activeKey, setActiveKey, activeProfile, profiles, activeStoreCode, setActiveStoreCode, isAuthenticated, authMode, logout } = useRoleDemo();
   const { stores, inventory, approvals, apiOnline, resetDemoWorkspace } = useEcofWorkspace();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [shellToast, setShellToast] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -34,11 +35,20 @@ export default function EcofShellLayout() {
       if ((e.ctrlKey || e.metaKey) && e.key?.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setMobileMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (!shellToast) return undefined;
+    const timer = setTimeout(() => setShellToast(''), 2600);
+    return () => clearTimeout(timer);
+  }, [shellToast]);
 
   const handleLogout = () => {
     setLoggingOut(true);
@@ -88,7 +98,11 @@ export default function EcofShellLayout() {
           <select
             aria-label="Chọn cửa hàng làm việc"
             value={activeStoreCode}
-            onChange={(e) => setActiveStoreCode(e.target.value)}
+            onChange={(e) => {
+              const code = e.target.value;
+              setActiveStoreCode(code);
+              setShellToast(`Đã chọn điểm bán ${code}`);
+            }}
             className="max-w-[125px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none sm:max-w-[210px] sm:px-2.5"
           >
             {stores.map((s) => (
@@ -136,7 +150,7 @@ export default function EcofShellLayout() {
             }`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${apiOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-            {apiOnline ? 'API Live' : 'Local CRM'}
+            {apiOnline && authMode === 'live-jwt' ? 'JWT Live' : apiOnline ? 'API Live' : 'Local CRM'}
           </span>
 
           <div className="relative">
@@ -154,43 +168,51 @@ export default function EcofShellLayout() {
               )}
             </button>
             {notifOpen && (
-              <div className="animate-panel-in fixed top-14 right-4 z-50 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
-                <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 text-xs font-bold text-slate-800">
-                  <span>Cảnh báo vận hành ({totalAlerts})</span>
-                  <button type="button" onClick={() => setNotifOpen(false)} className="text-slate-400 hover:text-slate-700">
-                    <X className="h-3.5 w-3.5" />
-                  </button>
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} />
+                <div className="animate-panel-in fixed top-14 right-4 z-50 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+                  <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 text-xs font-bold text-slate-800">
+                    <span>Cảnh báo vận hành ({totalAlerts})</span>
+                    <button type="button" onClick={() => setNotifOpen(false)} aria-label="Đóng thông báo" className="text-slate-400 hover:text-slate-700">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="space-y-1.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        navigate('/governance-ai');
+                      }}
+                      className="block w-full rounded-lg bg-slate-50 p-2.5 text-left hover:bg-slate-100"
+                    >
+                      <strong className="text-slate-900">{pendingCount} hồ sơ Maker–Checker</strong> đang chờ Holding Admin phê duyệt.
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        navigate('/pos-supply');
+                      }}
+                      className="block w-full rounded-lg bg-slate-50 p-2.5 text-left hover:bg-slate-100"
+                    >
+                      <strong className="text-rose-700">{lowStockCount} mã nguyên liệu</strong> chạm ngưỡng cảnh báo tồn kho tối thiểu.
+                    </button>
+                  </div>
                 </div>
-                <div className="space-y-1.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNotifOpen(false);
-                      navigate('/governance-ai');
-                    }}
-                    className="block w-full rounded-lg bg-slate-50 p-2.5 text-left hover:bg-slate-100"
-                  >
-                    <strong className="text-slate-900">{pendingCount} hồ sơ Maker–Checker</strong> đang chờ Holding Admin phê duyệt.
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNotifOpen(false);
-                      navigate('/pos-supply');
-                    }}
-                    className="block w-full rounded-lg bg-slate-50 p-2.5 text-left hover:bg-slate-100"
-                  >
-                    <strong className="text-rose-700">{lowStockCount} mã nguyên liệu</strong> chạm ngưỡng cảnh báo tồn kho tối thiểu.
-                  </button>
-                </div>
-              </div>
+              </>
             )}
           </div>
 
           <select
             aria-label="Chọn vai trò sử dụng"
             value={activeKey}
-            onChange={(e) => setActiveKey(e.target.value)}
+            onChange={(e) => {
+              const nextKey = e.target.value;
+              setActiveKey(nextKey);
+              const nextProf = profiles.find((p) => p.key === nextKey);
+              if (nextProf) setShellToast(`Đang xem dưới quyền: ${nextProf.roleLabel}`);
+            }}
             className="max-w-[125px] truncate rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none sm:max-w-[190px] sm:px-2.5"
           >
             {profiles.map((p) => (
@@ -203,7 +225,10 @@ export default function EcofShellLayout() {
           <button
             type="button"
             title="Khôi phục dữ liệu mẫu"
-            onClick={resetDemoWorkspace}
+            onClick={() => {
+              const res = resetDemoWorkspace();
+              setShellToast(res.message);
+            }}
             className="hidden rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 sm:inline-flex"
           >
             <RotateCcw className="h-4 w-4" />
@@ -322,6 +347,12 @@ export default function EcofShellLayout() {
       </div>
 
       <CommandPaletteModal open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+      {shellToast && (
+        <div role="status" className="animate-toast-in fixed right-4 bottom-4 z-50 rounded-xl bg-[#0A1628] px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
+          {shellToast}
+        </div>
+      )}
     </div>
   );
 }

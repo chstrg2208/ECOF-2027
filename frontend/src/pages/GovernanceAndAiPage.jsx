@@ -71,62 +71,80 @@ export default function GovernanceAndAiPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredApprovals.map((item) => {
-                const isSelf = item.makerKey === activeProfile.key;
-                const isPending = item.status === 'PENDING';
-                return (
-                  <tr key={item.id} onClick={() => setDrawerTicket(item)} className="cursor-pointer hover:bg-sky-50/40">
-                    <td className="px-4 py-3">
-                      <div className="font-mono font-bold text-sky-700">{item.code}</div>
-                      <div className="font-semibold text-slate-700">{item.storeCode}</div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-900">{item.title}</div>
-                      <div className="mt-0.5 text-[11px] text-slate-500">{item.summary}</div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-800">{item.makerName}</div>
-                      <div className="font-mono text-[11px] text-slate-500">{item.evidenceRef}</div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                          item.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : item.status === 'REJECTED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'
-                        }`}
-                      >
-                        {item.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      {isPending ? (
-                        <div className="inline-flex flex-col items-end gap-1">
-                          <div className="inline-flex gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setToast(decideApproval(item.id, 'APPROVED', activeProfile))}
-                              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
-                            >
-                              <Check className="h-3 w-3" /> Duyệt
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setToast(decideApproval(item.id, 'REJECTED', activeProfile))}
-                              className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
-                            >
-                              <X className="h-3 w-3" /> Từ chối
-                            </button>
+              {filteredApprovals.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="px-4 py-8 text-center text-xs text-slate-500">
+                    Không có hồ sơ nào trong bộ lọc hiện tại.{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch('');
+                        setView('all');
+                      }}
+                      className="font-semibold text-sky-700 underline"
+                    >
+                      Xem tất cả hồ sơ
+                    </button>
+                  </td>
+                </tr>
+              ) : (
+                filteredApprovals.map((item) => {
+                  const isSelf = item.makerKey === activeProfile.key;
+                  const isPending = item.status === 'PENDING';
+                  return (
+                    <tr key={item.id} onClick={() => setDrawerTicket(item)} className="cursor-pointer hover:bg-sky-50/40">
+                      <td className="px-4 py-3">
+                        <div className="font-mono font-bold text-sky-700">{item.code}</div>
+                        <div className="font-semibold text-slate-700">{item.storeCode}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-slate-900">{item.title}</div>
+                        <div className="mt-0.5 text-[11px] text-slate-500">{item.summary}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-slate-800">{item.makerName}</div>
+                        <div className="font-mono text-[11px] text-slate-500">{item.evidenceRef}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                            item.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : item.status === 'REJECTED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          {item.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        {isPending ? (
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <div className="inline-flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setToast(decideApproval(item.id, 'APPROVED', activeProfile))}
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                              >
+                                <Check className="h-3 w-3" /> Duyệt
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setToast(decideApproval(item.id, 'REJECTED', activeProfile))}
+                                className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                              >
+                                <X className="h-3 w-3" /> Từ chối
+                              </button>
+                            </div>
+                            {isSelf && <span className="text-[10px] text-amber-700">Chặn tự duyệt (Maker == Checker)</span>}
                           </div>
-                          {isSelf && <span className="text-[10px] text-amber-700">Chặn tự duyệt (Maker == Checker)</span>}
-                        </div>
-                      ) : (
-                        <button type="button" onClick={() => setDrawerTicket(item)} className="rounded p-1 text-slate-400 hover:text-sky-700">
-                          <Eye className="h-4 w-4" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+                        ) : (
+                          <button type="button" onClick={() => setDrawerTicket(item)} className="rounded p-1 text-slate-400 hover:text-sky-700">
+                            <Eye className="h-4 w-4" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -147,14 +165,23 @@ export default function GovernanceAndAiPage() {
             </button>
           </div>
           <div className="space-y-2">
-            {filteredLogs.map((log) => (
-              <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-xs">
-                <div>
-                  <span className="font-mono text-slate-400">{log.timestamp}</span> · <strong>{log.actor}</strong>: {log.action}
-                </div>
-                <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] text-slate-700">{log.evidenceRef} | {log.hash}</span>
+            {filteredLogs.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+                Không có nhật ký nào khớp từ khóa.{' '}
+                <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
+                  Xóa bộ lọc
+                </button>
               </div>
-            ))}
+            ) : (
+              filteredLogs.map((log) => (
+                <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-xs">
+                  <div>
+                    <span className="font-mono text-slate-400">{log.timestamp}</span> · <strong>{log.actor}</strong>: {log.action}
+                  </div>
+                  <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] text-slate-700">{log.evidenceRef} | {log.hash}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}

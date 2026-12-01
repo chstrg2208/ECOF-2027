@@ -219,19 +219,30 @@ export default function OwnershipWalletPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredLedger.map((e) => (
-                <tr key={e.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 text-slate-500">{e.date}</td>
-                  <td className="px-4 py-3 font-mono font-bold text-sky-700">{e.storeCode}</td>
-                  <td className="px-4 py-3"><span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">{e.mechanism}</span></td>
-                  <td className="px-4 py-3 font-medium text-slate-900">{e.actor}</td>
-                  <td className={`px-4 py-3 text-right font-bold ${e.deltaVestedPct >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-                    {e.deltaVestedPct >= 0 ? `+${e.deltaVestedPct}` : e.deltaVestedPct}%
+              {filteredLedger.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
+                    Không có bút toán khớp bộ lọc.{' '}
+                    <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
+                      Xóa bộ lọc
+                    </button>
                   </td>
-                  <td className="px-4 py-3 text-right font-medium">{formatVnd(e.cashVnd)}</td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-slate-600">{e.evidenceRef}</td>
                 </tr>
-              ))}
+              ) : (
+                filteredLedger.map((e) => (
+                  <tr key={e.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 text-slate-500">{e.date}</td>
+                    <td className="px-4 py-3 font-mono font-bold text-sky-700">{e.storeCode}</td>
+                    <td className="px-4 py-3"><span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">{e.mechanism}</span></td>
+                    <td className="px-4 py-3 font-medium text-slate-900">{e.actor}</td>
+                    <td className={`px-4 py-3 text-right font-bold ${e.deltaVestedPct >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                      {e.deltaVestedPct >= 0 ? `+${e.deltaVestedPct}` : e.deltaVestedPct}%
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium">{formatVnd(e.cashVnd)}</td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-slate-600">{e.evidenceRef}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

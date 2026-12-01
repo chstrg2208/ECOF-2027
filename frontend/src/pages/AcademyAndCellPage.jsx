@@ -189,16 +189,27 @@ export default function AcademyAndCellPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredCells.map((c) => (
-                <tr key={c.id} onClick={() => setDrawerCard(c)} className="cursor-pointer hover:bg-sky-50/40">
-                  <td className="px-4 py-3 font-mono font-bold text-sky-700">{c.code}</td>
-                  <td className="px-4 py-3 font-semibold text-slate-900">{c.title}</td>
-                  <td className="px-4 py-3">{c.mentorName}</td>
-                  <td className="px-4 py-3">{c.successorName}</td>
-                  <td className="px-4 py-3 text-right font-semibold">{formatVnd(c.capitalVnd)}</td>
-                  <td className="px-4 py-3 font-medium text-slate-700">{c.stage}</td>
+              {filteredCells.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="px-4 py-8 text-center text-xs text-slate-500">
+                    Không có hồ sơ nhân bản khớp từ khóa.{' '}
+                    <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
+                      Xóa bộ lọc
+                    </button>
+                  </td>
                 </tr>
-              ))}
+              ) : (
+                filteredCells.map((c) => (
+                  <tr key={c.id} onClick={() => setDrawerCard(c)} className="cursor-pointer hover:bg-sky-50/40">
+                    <td className="px-4 py-3 font-mono font-bold text-sky-700">{c.code}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">{c.title}</td>
+                    <td className="px-4 py-3">{c.mentorName}</td>
+                    <td className="px-4 py-3">{c.successorName}</td>
+                    <td className="px-4 py-3 text-right font-semibold">{formatVnd(c.capitalVnd)}</td>
+                    <td className="px-4 py-3 font-medium text-slate-700">{c.stage}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -219,45 +230,56 @@ export default function AcademyAndCellPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredStaff.map((st) => {
-                const count = st.signedOff.filter(Boolean).length;
-                return (
-                  <tr key={st.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-semibold text-slate-900">
-                      <div>{st.fullName}</div>
-                      {st.quizScore !== undefined && (
-                        <span className="mt-0.5 inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                          Lý thuyết: {st.quizScore}/{st.quizTotal || 5}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-sky-700">{st.storeCode}</td>
-                    <td className="px-4 py-3"><span className="rounded bg-slate-100 px-2 py-0.5 font-semibold">{st.tierCode}</span></td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
-                        {st.signedOff.map((ok, i) => (
-                          <span key={`${st.id}-${i}`} className={`h-2 w-2 rounded-full ${ok ? 'bg-emerald-500' : 'bg-slate-200'}`} />
-                        ))}
-                        <span className="num ml-1.5 font-bold text-slate-700">{count}/8</span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right text-emerald-700">{st.salaryVnd > 0 ? formatVnd(st.salaryVnd) : 'Holding'}</td>
-                    <td className="px-4 py-3 text-right font-bold">{st.equityPct}%</td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedStaffId(st.id);
-                          setView('competency-eval');
-                        }}
-                        className="rounded border border-slate-200 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50"
-                      >
-                        Đánh giá
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {filteredStaff.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
+                    Không tìm thấy nhân sự khớp từ khóa.{' '}
+                    <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
+                      Xóa bộ lọc
+                    </button>
+                  </td>
+                </tr>
+              ) : (
+                filteredStaff.map((st) => {
+                  const count = st.signedOff.filter(Boolean).length;
+                  return (
+                    <tr key={st.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-semibold text-slate-900">
+                        <div>{st.fullName}</div>
+                        {st.quizScore !== undefined && (
+                          <span className="mt-0.5 inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                            Lý thuyết: {st.quizScore}/{st.quizTotal || 5}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-sky-700">{st.storeCode}</td>
+                      <td className="px-4 py-3"><span className="rounded bg-slate-100 px-2 py-0.5 font-semibold">{st.tierCode}</span></td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1">
+                          {st.signedOff.map((ok, i) => (
+                            <span key={`${st.id}-${i}`} className={`h-2 w-2 rounded-full ${ok ? 'bg-emerald-500' : 'bg-slate-200'}`} />
+                          ))}
+                          <span className="num ml-1.5 font-bold text-slate-700">{count}/8</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right text-emerald-700">{st.salaryVnd > 0 ? formatVnd(st.salaryVnd) : 'Holding'}</td>
+                      <td className="px-4 py-3 text-right font-bold">{st.equityPct}%</td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedStaffId(st.id);
+                            setView('competency-eval');
+                          }}
+                          className="rounded border border-slate-200 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50"
+                        >
+                          Đánh giá
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

@@ -63,6 +63,14 @@ export default function CommandPaletteModal({ open, onClose }) {
         </div>
 
         <div className="max-h-[420px] space-y-4 overflow-y-auto p-4 text-sm">
+          {matchedStores.length === 0 && matchedStaff.length === 0 && matchedApprovals.length === 0 && (
+            <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+              Không tìm thấy cửa hàng, nhân sự hoặc hồ sơ khớp với <strong className="text-slate-800">"{query}"</strong>.{' '}
+              <button type="button" onClick={() => setQuery('')} className="font-semibold text-sky-700 underline">
+                Xóa từ khóa
+              </button>
+            </div>
+          )}
           <div>
             <div className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-semibold text-slate-500">
               <Building2 className="h-3.5 w-3.5" /> Cửa Hàng ({matchedStores.length})

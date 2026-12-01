@@ -139,53 +139,71 @@ export default function OverviewDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredStores.map((s) => {
-                  const aboveBreakEven = s.avgCupsPerDay >= 62;
-                  return (
-                    <tr
-                      key={s.code}
-                      onClick={() => setDrawerStore(s)}
-                      className="cursor-pointer transition hover:bg-sky-50/50"
-                    >
-                      <td className="px-4 py-3">
-                        <div className="font-mono text-[11px] font-bold text-sky-700">{s.code}</div>
-                        <div className="font-semibold text-slate-900">{s.name}</div>
-                        <div className="text-[11px] text-slate-500">{s.district}</div>
-                      </td>
-                      <td className="px-3 py-3 text-slate-600">{FORMAT_LABELS[s.storeFormat]}</td>
-                      <td className="px-3 py-3 font-medium text-slate-800">{s.managerName}</td>
-                      <td className="px-3 py-3 text-right font-bold">
-                        <span className={aboveBreakEven ? 'text-slate-900' : 'text-rose-600'}>{s.avgCupsPerDay}</span>
-                      </td>
-                      <td className="px-3 py-3 text-right font-semibold text-slate-900">{formatVnd(s.accumulatedRevenueVnd)}</td>
-                      <td className="px-3 py-3">
-                        {aboveBreakEven ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                            <CheckCircle2 className="h-3 w-3" /> Vượt hòa vốn
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                            <AlertTriangle className="h-3 w-3" /> Bảo vệ lương
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveStoreCode(s.code);
-                            setDrawerStore(s);
-                          }}
-                          aria-label={`Xem chi tiết ${s.code}`}
-                          className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-sky-700"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {filteredStores.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
+                      Không tìm thấy điểm bán khớp bộ lọc hiện tại.{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearch('');
+                          setView('all');
+                        }}
+                        className="font-semibold text-sky-700 underline"
+                      >
+                        Xóa bộ lọc
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredStores.map((s) => {
+                    const aboveBreakEven = s.avgCupsPerDay >= 62;
+                    return (
+                      <tr
+                        key={s.code}
+                        onClick={() => setDrawerStore(s)}
+                        className="cursor-pointer transition hover:bg-sky-50/50"
+                      >
+                        <td className="px-4 py-3">
+                          <div className="font-mono text-[11px] font-bold text-sky-700">{s.code}</div>
+                          <div className="font-semibold text-slate-900">{s.name}</div>
+                          <div className="text-[11px] text-slate-500">{s.district}</div>
+                        </td>
+                        <td className="px-3 py-3 text-slate-600">{FORMAT_LABELS[s.storeFormat]}</td>
+                        <td className="px-3 py-3 font-medium text-slate-800">{s.managerName}</td>
+                        <td className="px-3 py-3 text-right font-bold">
+                          <span className={aboveBreakEven ? 'text-slate-900' : 'text-rose-600'}>{s.avgCupsPerDay}</span>
+                        </td>
+                        <td className="px-3 py-3 text-right font-semibold text-slate-900">{formatVnd(s.accumulatedRevenueVnd)}</td>
+                        <td className="px-3 py-3">
+                          {aboveBreakEven ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                              <CheckCircle2 className="h-3 w-3" /> Vượt hòa vốn
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                              <AlertTriangle className="h-3 w-3" /> Bảo vệ lương
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveStoreCode(s.code);
+                              setDrawerStore(s);
+                            }}
+                            aria-label={`Xem chi tiết ${s.code}`}
+                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-sky-700"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -248,6 +266,7 @@ export default function OverviewDashboardPage() {
 
       <CreateStoreModal
         open={createOpen}
+        existingCount={stores.length}
         onClose={(res) => {
           setCreateOpen(false);
           if (res?.ok) {

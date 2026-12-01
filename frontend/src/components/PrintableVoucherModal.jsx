@@ -1,7 +1,9 @@
 import { Printer, X } from 'lucide-react';
+import useModalEscape from '../hooks/useModalEscape';
 import { formatVnd } from '../services/ecofApi';
 
 export default function PrintableVoucherModal({ open, onClose, mode, store, pnlResult, accounts, actorProfile }) {
+  useModalEscape(open, onClose);
   if (!open || !store) return null;
 
   const isPnl = mode === 'pnl';

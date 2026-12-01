@@ -15,7 +15,7 @@ export const DEMO_PROFILES = [
   },
   {
     key: 'STORE_MP',
-    email: 'mp@ecof.vn',
+    email: 'mp.q1@ecof.vn',
     fullName: 'Nguyễn Hoàng Nam',
     roleLabel: 'Store Managing Partner',
     careerLevel: 'Store Managing Partner',

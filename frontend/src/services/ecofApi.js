@@ -191,32 +191,46 @@ async function fetchJson(path, options) {
 
 const DEMO_EMAIL_ROLE_MAP = {
   'admin@ecof.vn': 'HOLDING_ADMIN',
+  'mp.q1@ecof.vn': 'STORE_MP',
   'mp@ecof.vn': 'STORE_MP',
   'minh.barista@ecof.vn': 'BARISTA_PARTNER',
   'lan.associate@ecof.vn': 'ASSOCIATE',
 };
 
+function offlineDemoLogin(cleanEmail, password) {
+  const matchedRole = DEMO_EMAIL_ROLE_MAP[cleanEmail];
+  if (!matchedRole) {
+    return { ok: false, message: 'Email không thuộc 4 tài khoản ECOF mẫu (admin@ecof.vn, mp.q1@ecof.vn, minh.barista@ecof.vn, lan.associate@ecof.vn).' };
+  }
+  if (password !== 'Ecof@2027') {
+    return { ok: false, message: 'Mật khẩu mặc định của tài khoản mẫu là Ecof@2027.' };
+  }
+  setStoredJwt('');
+  return { ok: true, mode: 'demo-crm', roleKey: matchedRole };
+}
+
 export async function loginWithCredentials(email, password) {
   const cleanEmail = (email || '').trim().toLowerCase();
   try {
-    const data = await fetchJson('/auth/login', {
+    const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: cleanEmail, password }),
     });
-    if (data?.accessToken) {
-      setStoredJwt(data.accessToken);
+    if (res.status >= 500) {
+      return offlineDemoLogin(cleanEmail, password);
     }
-    return { ok: true, mode: 'live-jwt', roleKey: data?.role || DEMO_EMAIL_ROLE_MAP[cleanEmail] || 'HOLDING_ADMIN', data };
+    const payload = await res.json().catch(() => null);
+    if (!res.ok || !payload?.data) {
+      return { ok: false, message: payload?.message || 'Email hoặc mật khẩu không đúng.' };
+    }
+    if (payload.data.accessToken) {
+      setStoredJwt(payload.data.accessToken);
+    }
+    const roleKey = payload.data.user?.systemRole || payload.data.role || DEMO_EMAIL_ROLE_MAP[cleanEmail] || 'HOLDING_ADMIN';
+    return { ok: true, mode: 'live-jwt', roleKey, data: payload.data };
   } catch {
-    const matchedRole = DEMO_EMAIL_ROLE_MAP[cleanEmail];
-    if (!matchedRole) {
-      return { ok: false, message: 'Email không thuộc 4 tài khoản ECOF mẫu (admin@ecof.vn, mp@ecof.vn, minh.barista@ecof.vn, lan.associate@ecof.vn).' };
-    }
-    if (!password || password.length < 4) {
-      return { ok: false, message: 'Mật khẩu demo cần tối thiểu 4 ký tự (mặc định: ecof2027).' };
-    }
-    setStoredJwt('');
-    return { ok: true, mode: 'demo-crm', roleKey: matchedRole };
+    return offlineDemoLogin(cleanEmail, password);
   }
 }
 
