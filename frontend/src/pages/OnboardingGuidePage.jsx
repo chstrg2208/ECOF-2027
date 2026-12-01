@@ -119,7 +119,7 @@ export default function OnboardingGuidePage() {
             Vai trò hiện tại: <strong className="font-semibold text-slate-900">{activeProfile?.roleLabel}</strong>
           </span>
           <Link
-            to="/"
+            to="/dashboard"
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1628] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
           >
             <Compass className="h-3.5 w-3.5" /> Về Tổng Quan Chuỗi

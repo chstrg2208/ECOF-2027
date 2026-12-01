@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, BookOpen, CheckCircle2, Coffee, KeyRound, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Coffee, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { useRoleDemo } from '../context/RoleDemoContext';
 
 const GUARANTEES = [
@@ -11,7 +11,7 @@ const GUARANTEES = [
 ];
 
 export default function LoginPage() {
-  const { profiles, loginByEmail, quickSwitchRole, activeKey } = useRoleDemo();
+  const { profiles, loginByEmail, quickSwitchRole, activeKey, isAuthenticated } = useRoleDemo();
   const navigate = useNavigate();
   const [email, setEmail] = useState('admin@ecof.vn');
   const [password, setPassword] = useState('ecof2027');
@@ -28,12 +28,12 @@ export default function LoginPage() {
       setError(res.message);
       return;
     }
-    navigate('/');
+    navigate('/dashboard');
   };
 
   const handleQuickLogin = (profile) => {
     quickSwitchRole(profile.key);
-    navigate('/');
+    navigate('/dashboard');
   };
 
   return (
@@ -65,12 +65,14 @@ export default function LoginPage() {
           </div>
 
           <div className="mt-6 flex items-center gap-3 border-t border-slate-800 pt-4 text-xs">
-            <Link to="/guide" className="inline-flex items-center gap-1.5 text-emerald-300 hover:text-white">
-              <BookOpen className="h-3.5 w-3.5" /> Hướng Dẫn Người Mới
+            <Link to="/" className="inline-flex items-center gap-1.5 text-sky-200 hover:text-white">
+              <ArrowLeft className="h-3.5 w-3.5" /> Trang Chủ Giới Thiệu
             </Link>
-            <Link to="/" className="ml-auto text-slate-300 hover:text-white">
-              Vào Dashboard →
-            </Link>
+            {isAuthenticated && (
+              <Link to="/dashboard" className="ml-auto text-emerald-300 hover:text-white">
+                Vào CRM →
+              </Link>
+            )}
           </div>
         </div>
 

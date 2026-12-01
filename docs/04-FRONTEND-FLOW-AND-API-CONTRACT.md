@@ -1,6 +1,6 @@
 # 04 — Bản Giao Việc & Hợp Đồng API Chuẩn Cho 3 Backend (`1 FE-First + 3 BE`)
 
-> **Trạng thái hiện tại:** Toàn bộ **Frontend (8 màn hình + 6 luồng tương tác đầy đủ)** đã hoàn chỉnh trên `EcofWorkspaceContext` & `ecofApi.js`. Nhóm **3 bạn Backend (`BE 1`, `BE 2`, `BE 3`)** chỉ cần bám đúng danh sách Endpoint và Payload JSON dưới đây để viết API Spring Boot và Migration Flyway trong package riêng của mình mà **không đụng code nhau**.
+> **Trạng thái hiện tại:** Toàn bộ **Frontend (Trang Landing Page công khai `/`, Trang Login `/login` + 7 phân hệ CRM nội bộ từ `/dashboard`)** đã hoàn chỉnh trên `EcofWorkspaceContext` & `ecofApi.js`. Nhóm **3 bạn Backend (`BE 1`, `BE 2`, `BE 3`)** chỉ cần bám đúng danh sách Endpoint và Payload JSON dưới đây để viết API Spring Boot và Migration Flyway trong package riêng của mình mà **không đụng code nhau**.
 
 ---
 
@@ -20,7 +20,7 @@
 ### Thành viên BE 1 (`@Kian1011-C`) — `iam/`, `store/`, `supply/`, `governance/` (`V1xx__*.sql`)
 | Màn hình FE gọi | Method & Endpoint | Request Payload mẫu (FE đang dùng) | Nghiệp vụ BE cần xử lý |
 | :--- | :--- | :--- | :--- |
-| `/overview` (`+ Mở Điểm Bán`) | `POST /api/v1/stores` | `{ code, name, district, storeFormat, legalStage, managerName, investedCapitalVnd }` | Chỉ `HOLDING_ADMIN` được tạo; tự khởi tạo Cap-Table `60/20/15/5` (hoặc `85/10/5` Pilot) tổng `100.0000%`. |
+| `/dashboard` (`+ Mở Điểm Bán`) | `POST /api/v1/stores` | `{ code, name, district, storeFormat, legalStage, managerName, investedCapitalVnd }` | Chỉ `HOLDING_ADMIN` được tạo; tự khởi tạo Cap-Table `60/20/15/5` (hoặc `85/10/5` Pilot) tổng `100.0000%`. |
 | `/pos-supply` (`Quầy POS`) | `POST /api/v1/stores/{code}/pos-orders` | `{ items: [{ menuItemId, qty }] }` | Tính doanh thu, COGS và **tự động trừ tồn kho** theo công thức BOM (`beans`, `milk`, `cups`, `syrup`). |
 | `/pos-supply` (`Chốt ca`) | `POST /api/v1/stores/{code}/shifts/close` | `{ actorName }` | Cộng dồn `openShiftCups`, `openShiftRevenueVnd` vào `accumulated` của tháng, reset ca về `0`, lưu `shift_logs`. |
 | `/pos-supply` (`Kho Holding`) | `POST /api/v1/stores/{code}/supply-orders` | `{ ingredientId, packCount }` | Cộng tồn kho theo `packSize * packCount`, tính chi phí đúng **bảng giá công khai** `catalogVersion` (`Mục 9`). |

@@ -11,7 +11,7 @@ export const QUICKSTART_STEPS = [
     step: 2,
     title: 'Xem sức khỏe 12 xe cà phê',
     summary: 'Mở Tổng Quan Chuỗi để theo dõi doanh thu toàn chuỗi, điểm hòa vốn 62 ly/ngày và bấm vào từng xe để mở bảng chi tiết bên phải.',
-    route: '/',
+    route: '/dashboard',
     cta: 'Mở Tổng Quan Chuỗi',
     iconName: 'LayoutDashboard',
   },
@@ -68,7 +68,7 @@ export const MODULE_GUIDES = [
   {
     id: 'overview',
     title: 'Tổng Quan Chuỗi',
-    route: '/',
+    route: '/dashboard',
     iconName: 'LayoutDashboard',
     purpose: 'Bảng điều hành trung tâm giúp bạn nhìn ngay xe nào đang vượt hòa vốn 62 ly/ngày và xe nào cần hỗ trợ.',
     whoUses: 'Tất cả thành viên (Holding Admin xem 12 xe; Barista xem xe mình).',
@@ -158,7 +158,7 @@ export const ROLE_GUIDES = [
     badge: '60% cổ phần chuỗi',
     description: 'Quản trị toàn bộ 12 xe cà phê, chuỗi cung ứng Holding, phê duyệt chi tiêu lớn và quyết định nhân bản tế bào mới.',
     canDo: 'Xem P&L tất cả xe, duyệt phiếu Maker–Checker, điều phối kho tổng và mở xe mới.',
-    tryPage: '/',
+    tryPage: '/dashboard',
     tryLabel: 'Xem với quyền Holding Admin',
   },
   {

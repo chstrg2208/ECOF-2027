@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Bell,
   BookOpen,
   Coffee,
   GraduationCap,
   LayoutDashboard,
-  LogIn,
+  LogOut,
   Menu,
   PieChart,
   RotateCcw,
@@ -21,11 +21,12 @@ import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
 import CommandPaletteModal from '../components/CommandPaletteModal';
 
 export default function EcofShellLayout() {
-  const { activeKey, setActiveKey, activeProfile, profiles, activeStoreCode, setActiveStoreCode } = useRoleDemo();
+  const { activeKey, setActiveKey, activeProfile, profiles, activeStoreCode, setActiveStoreCode, isAuthenticated, logout } = useRoleDemo();
   const { stores, inventory, approvals, apiOnline, resetDemoWorkspace } = useEcofWorkspace();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -39,13 +40,23 @@ export default function EcofShellLayout() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const handleLogout = () => {
+    setLoggingOut(true);
+    logout();
+    navigate('/', { replace: true });
+  };
+
+  if (!isAuthenticated) {
+    return <Navigate to={loggingOut ? '/' : '/login'} replace />;
+  }
+
   const currentStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
   const pendingCount = approvals.filter((a) => a.status === 'PENDING').length;
   const lowStockCount = inventory.filter((i) => i.stockQty <= i.minAlertQty).length;
   const totalAlerts = pendingCount + lowStockCount;
 
   const navItems = [
-    { to: '/', label: 'Tổng Quan Chuỗi', icon: LayoutDashboard, end: true },
+    { to: '/dashboard', label: 'Tổng Quan Chuỗi', icon: LayoutDashboard, end: true },
     { to: '/pos-supply', label: 'POS Lite & Kho Holding', icon: Store, badge: lowStockCount > 0 ? lowStockCount : null },
     { to: '/pnl-waterfall', label: 'P&L & Thác Lợi Nhuận', icon: TrendingUp },
     { to: '/ownership', label: 'Cap-Table & Ví Cổ Phần', icon: PieChart },
@@ -67,12 +78,12 @@ export default function EcofShellLayout() {
             <Menu className="h-5 w-5" />
           </button>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <Link to="/" title="Xem Trang Chủ Giới Thiệu" className="flex shrink-0 items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0A1628] text-sky-400">
               <Coffee className="h-4 w-4" />
             </div>
             <span className="hidden text-sm font-bold tracking-tight text-slate-900 sm:inline">ECOF CRM</span>
-          </div>
+          </Link>
 
           <select
             aria-label="Chọn cửa hàng làm việc"
@@ -197,14 +208,15 @@ export default function EcofShellLayout() {
           >
             <RotateCcw className="h-4 w-4" />
           </button>
-          <Link
-            to="/login"
-            title="Đăng nhập / Đổi tài khoản"
+          <button
+            type="button"
+            title="Đăng xuất về Trang chủ"
+            onClick={handleLogout}
             className="hidden h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:inline-flex"
           >
-            <LogIn className="h-3.5 w-3.5 text-slate-600" />
-            <span className="hidden lg:inline">Đăng nhập</span>
-          </Link>
+            <LogOut className="h-3.5 w-3.5 text-slate-600" />
+            <span className="hidden lg:inline">Đăng xuất</span>
+          </button>
         </div>
       </header>
 
@@ -270,13 +282,16 @@ export default function EcofShellLayout() {
                     </NavLink>
                   );
                 })}
-                <Link
-                  to="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="mt-2 flex items-center gap-2.5 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="mt-2 flex w-full items-center gap-2.5 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10"
                 >
-                  <LogIn className="h-4 w-4" /> Đăng nhập / Đổi tài khoản
-                </Link>
+                  <LogOut className="h-4 w-4" /> Đăng xuất về Trang chủ
+                </button>
               </nav>
             </div>
           </div>
