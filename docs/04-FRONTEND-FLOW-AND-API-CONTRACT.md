@@ -1,25 +1,59 @@
-# 04 — Lộ Trình Frontend-First & Bản Hợp Đồng API Cho 3 Bạn Backend (`1 FE + 3 BE`)
+# 04 — Bản Giao Việc & Hợp Đồng API Chuẩn Cho 3 Backend (`1 FE-First + 3 BE`)
 
-## 1. Tại Sao Bạn (`@chstrg2208` — Full Frontend) Nên Chạy Trước?
-Với đội hình **1 Frontend + 3 Backend**, cách làm thông minh nhất là **FE-First (Interactive UI Prototype + Contract Freeze)**:
-1. **Không bị kẹt chờ Backend:** Giao diện React chạy sẵn trên `EcofWorkspaceContext` (đủ 6 luồng tương tác liên hoàn + `localStorage`), bạn có thể mang đi demo ngay cho giảng viên duyệt UX & nghiệp vụ ở Tuần 1–2.
-2. **Làm "đề bài trực quan" cho 3 bạn Backend:** Thay vì viết Word dài dòng dễ hiểu sai field, 3 bạn BE chỉ cần mở app tại `http://localhost:5173`, bấm thử từng nút và nhìn bảng Contract bên dưới để code đúng endpoint + payload JSON.
-3. **Nối API từng bước không đứt gãy:** Ở từng màn hình, khi `BE 1 / BE 2 / BE 3` xong endpoint nào, bạn chỉ việc nối `fetchJson(...)` trong `src/services/ecofApi.js` thay cho hàm local state ở màn hình đó.
+> **Trạng thái hiện tại:** Toàn bộ **Frontend (8 màn hình + 6 luồng tương tác đầy đủ)** đã hoàn chỉnh trên `EcofWorkspaceContext` & `ecofApi.js`. Nhóm **3 bạn Backend (`BE 1`, `BE 2`, `BE 3`)** chỉ cần bám đúng danh sách Endpoint và Payload JSON dưới đây để viết API Spring Boot và Migration Flyway trong package riêng của mình mà **không đụng code nhau**.
 
 ---
 
-## 2. Bản Đồ 6 Màn Hình Frontend $\leftrightarrow$ Endpoint Backend
-
-| Màn hình Frontend (`@chstrg2208`) | Người phụ trách Backend | Endpoints cần triển khai (`ApiResponse<T>`) |
-| :--- | :---: | :--- |
-| **1. Tổng Quan & Luồng Chính** (`/`) | Cả 3 BE | • `GET /api/v1/stores` (Đã có trong Base)<br>• `GET /api/v1/governance/approvals?status=PENDING` (`BE 1`) |
-| **2. POS Lite & Kho Holding** (`/pos-supply`) | **BE 1 (`@Kian1011-C`)** | • `GET /api/v1/stores/{code}/menu` & `GET /api/v1/stores/{code}/inventory`<br>• `POST /api/v1/stores/{code}/pos-orders` (Bán đơn + trừ BOM tự động)<br>• `POST /api/v1/stores/{code}/shifts/close` (Chốt ca $\rightarrow$ `accumulatedRevenueVnd`)<br>• `POST /api/v1/stores/{code}/supply-orders` (Nhập hàng theo bảng giá công khai `catalogVersion`) |
-| **3. Chốt P&L & Thác Lợi Nhuận** (`/pnl-waterfall`) | **BE 2 (`@duykhoiSD`)** | • `POST /api/v1/pnl/simulate` (Đã có trong Base)<br>• `POST /api/v1/stores/{code}/pnl-closings` (Tạo đề xuất chốt tháng gửi sang `audit_approvals`) |
-| **4. Cap-Table & Ví Cổ Phần** (`/ownership`) | **BE 2 (`@duykhoiSD`)** | • `GET /api/v1/stores/{storeId}/cap-table` (Đã có trong Base)<br>• `GET /api/v1/stores/{code}/ledger` (Lịch sử sổ cái `Append-Only`)<br>• `POST /api/v1/ownership/proposals` (`DIRECT_INVESTMENT`, `PROFIT_REINVESTMENT`, `SWEAT_EQUITY`, `LEAVER_BUYBACK`, `CAPITAL_CALL`)<br>• `POST /api/v1/payments/payos/webhook` (Xác nhận giao dịch góp vốn QR) |
-| **5. Academy & Nhân Bản Xe** (`/academy-cell`) | **BE 3 (`@Tindo39851`)** | • `GET /api/v1/academy/roadmap` (Đã có trong Base)<br>• `GET /api/v1/academy/staff` & `PATCH /api/v1/academy/staff/{id}/competencies/{idx}`<br>• `POST /api/v1/academy/staff/{id}/promote` (Chặn thăng cấp nếu chưa đủ năng lực)<br>• `GET /api/v1/replications` & `POST /api/v1/replications/{id}/advance` (Khóa thưởng đào tạo khi 2 xe chưa đạt KPI) |
-| **6. Duyệt Chứng Từ & AI Advisor** (`/governance-ai`) | **BE 1 + BE 3** | • `GET /api/v1/governance/approvals` & `GET /api/v1/governance/audit-logs` (**BE 1**)<br>• `POST /api/v1/governance/approvals/{id}/decide` (**BE 1** — chặn cứng `maker == checker`)<br>• `GET /api/v1/stores/{code}/ai-advisor` (**BE 3** — Read-Only dự báo ly bán, tồn kho, lịch ca) |
+## 1. Quy Ước Bất Biến Chung (`common/`)
+- **Response Wrapper chuẩn:** Mọi API đều trả về `ApiResponse<T>`:
+  ```json
+  { "success": true, "message": "OK", "data": { ... }, "timestamp": "2026-12-01T10:00:00Z" }
+  ```
+- **Xác thực JWT (`/api/v1/auth/login`):** Đã có sẵn trong Base (`AuthController`). Frontend trang `/login` gửi `{ "email": "...", "password": "..." }`, nhận `{ "accessToken": "...", "role": "HOLDING_ADMIN" }` và đính kèm header `Authorization: Bearer <token>`.
+- **Kiểu số chính xác:** Tiền VNĐ dùng `BigDecimal` (`NUMERIC(18,0)`); Tỷ lệ `%` cổ phần dùng `BigDecimal` scale `4` (`NUMERIC(7,4)`), **luôn bảo toàn tổng Vested toàn điểm bán = `100.0000%`**.
+- **Chặn Maker == Checker:** Mọi thay đổi P&L hoặc cổ phần bắt buộc tạo bản ghi `PENDING` ở `audit_approvals` kèm `evidence_document_url`; chỉ được ghi sổ chính khi Checker khác Maker bấm duyệt.
 
 ---
 
-## 3. Lưu Ý Quan Trọng Khi 3 Backend Ghép Vào Frontend
-- Mọi hành động làm thay đổi **Tiền chia lợi nhuận** hoặc **Tỷ lệ cổ phần %** **KHÔNG** ghi thẳng vào bảng `ownership_accounts` từ API tạo đề xuất, mà phải tạo dòng `PENDING` ở `audit_approvals` kèm `evidence_document_url`. Chỉ khi `HOLDING_ADMIN` (khác với `maker`) bấm duyệt (`APPROVED`), Backend mới chạy `@Transactional` ghi vào `equity_ledger_entries` và cập nhật `ownership_accounts`.
+## 2. Phân Công Chi Tiết Theo 3 Thành Viên Backend
+
+### Thành viên BE 1 (`@Kian1011-C`) — `iam/`, `store/`, `supply/`, `governance/` (`V1xx__*.sql`)
+| Màn hình FE gọi | Method & Endpoint | Request Payload mẫu (FE đang dùng) | Nghiệp vụ BE cần xử lý |
+| :--- | :--- | :--- | :--- |
+| `/overview` (`+ Mở Điểm Bán`) | `POST /api/v1/stores` | `{ code, name, district, storeFormat, legalStage, managerName, investedCapitalVnd }` | Chỉ `HOLDING_ADMIN` được tạo; tự khởi tạo Cap-Table `60/20/15/5` (hoặc `85/10/5` Pilot) tổng `100.0000%`. |
+| `/pos-supply` (`Quầy POS`) | `POST /api/v1/stores/{code}/pos-orders` | `{ items: [{ menuItemId, qty }] }` | Tính doanh thu, COGS và **tự động trừ tồn kho** theo công thức BOM (`beans`, `milk`, `cups`, `syrup`). |
+| `/pos-supply` (`Chốt ca`) | `POST /api/v1/stores/{code}/shifts/close` | `{ actorName }` | Cộng dồn `openShiftCups`, `openShiftRevenueVnd` vào `accumulated` của tháng, reset ca về `0`, lưu `shift_logs`. |
+| `/pos-supply` (`Kho Holding`) | `POST /api/v1/stores/{code}/supply-orders` | `{ ingredientId, packCount }` | Cộng tồn kho theo `packSize * packCount`, tính chi phí đúng **bảng giá công khai** `catalogVersion` (`Mục 9`). |
+| `/pos-supply` (`Báo hao hụt`) | `POST /api/v1/stores/{code}/inventory/wastage` | `{ ingredientId, qty, reason }` | Trừ kho (`>= 0`) và ghi nhận chứng từ hao hụt vào `ImmutableAuditLog`. |
+| `/governance-ai` (`Duyệt chi`) | `GET /api/v1/governance/approvals` & `GET /api/v1/governance/audit-logs` | `?status=PENDING` | Trả danh sách hồ sơ chờ duyệt và nhật ký kiểm toán kèm `sha256Hash`. |
+| `/governance-ai` (`Approve / Reject`) | `POST /api/v1/governance/approvals/{id}/decide` | `{ decision: "APPROVED" \| "REJECTED" }` | **Bắt buộc kiểm tra `makerUserId != checkerUserId`** và quyền `HOLDING_ADMIN`; nếu `APPROVED`, gọi transaction ghi sổ cái tương ứng. |
+
+---
+
+### Thành viên BE 2 (`@duykhoiSD`) — `pnl/`, `ownership/`, `payment/` (`V2xx__*.sql`)
+| Màn hình FE gọi | Method & Endpoint | Request Payload mẫu (FE đang dùng) | Nghiệp vụ BE cần xử lý |
+| :--- | :--- | :--- | :--- |
+| `/pnl-waterfall` (`Mô phỏng`) | `POST /api/v1/pnl/simulate` *(Đã có Base)* | `{ cupsPerDay, pricePerCupVnd, operatingDays, ... }` | Trả kết quả hòa vốn `~62 ly/ngày`, quỹ dự phòng `30%`, chia `70%` (`60/20/15/5`), lỗ $\rightarrow$ chia `0đ`, lương `100%`. |
+| `/pnl-waterfall` (`Chốt tháng`) | `POST /api/v1/stores/{code}/pnl-closings` | `{ cupsPerDay, evidenceRef, reserveAddVnd, distributableVnd }` | Tạo hồ sơ `PNL_CLOSING` trạng thái `PENDING` sang `audit_approvals`. Khi Checker duyệt mới cộng quỹ `30%` và ví cổ đông `70%`. |
+| `/ownership` (`Sổ cái`) | `GET /api/v1/stores/{code}/ledger` | Query param `?search=` | Trả lịch sử biến động vốn `Append-Only` (`DIRECT_INVESTMENT`, `SWEAT_EQUITY`, `PROFIT_REINVESTMENT`, `MATCHING_CONTRIBUTION`, `VESTING_UNLOCK`, `GOOD_LEAVER_BUYBACK`, `CAPITAL_CALL`). |
+| `/ownership` (`Góp vốn / Mua lại / Chống pha loãng`) | `POST /api/v1/ownership/proposals` | `{ storeCode, requestType, mechanism, pctDelta, matchingPctDelta, addedCapitalVnd, evidenceRef }` | Kiểm tra không cho `ASSOCIATE` mở ví; đưa vào `audit_approvals` (`PENDING`). Hỗ trợ `VESTING_UNLOCK`, `CAPITAL_CALL` (Pro-rata), `LEAVER_BUYBACK`. |
+| `/ownership` (`VietQR Modal`) | `POST /api/v1/payments/payos/webhook` | `{ storeCode, txCode, amountVnd, description }` | Xác thực chữ ký webhook thanh toán VietQR, trả mã `txCode` hợp lệ gắn vào chứng từ. |
+
+---
+
+### Thành viên BE 3 (`@Tindo39851`) — `academy/`, `replication/`, `advisor/` (`V3xx__*.sql`)
+| Màn hình FE gọi | Method & Endpoint | Request Payload mẫu (FE đang dùng) | Nghiệp vụ BE cần xử lý |
+| :--- | :--- | :--- | :--- |
+| `/academy-cell` (`Ma trận 12 NV`) | `GET /api/v1/academy/staff` | `?storeCode=` | Trả danh sách nhân sự kèm mảng 8 chứng chỉ `signedOff[8]` và điểm lý thuyết `quizScore / quizTotal`. |
+| `/academy-cell` (`Chấm 8 năng lực`) | `PATCH /api/v1/academy/staff/{id}/competencies/{idx}` | `{ passed: true \| false }` | Chỉ `STORE_MP` hoặc `HOLDING_ADMIN` được ký xác nhận thực hành tại xe. |
+| `/academy-cell` (`Thi lý thuyết`) | `POST /api/v1/academy/staff/{id}/quiz-submissions` | `{ answers: [1, 0, 2, 1, 0] }` | Chấm điểm 5 câu chuẩn quy chế ECOF, lưu `quizScore`, ghi audit log. |
+| `/academy-cell` (`Xét thăng cấp`) | `POST /api/v1/academy/staff/{id}/promote` | `{}` | Thăng cấp **phi tự động** (`Mục 7`): kiểm tra `signedOffCount >= nextTier.minScore` (VD lên MP cần `8/8`). |
+| `/academy-cell` (`Kanban Tách Xe`) | `GET /api/v1/replications` & `POST /api/v1/replications` | `{ motherStoreCode, title, successorName, storeFormat, capitalVnd }` | **Chống đa cấp (`Mục 10`):** Từ chối tạo nếu xe mẹ `< 62 ly/ngày`. |
+| `/academy-cell` (`Bước tiếp`) | `POST /api/v1/replications/{id}/advance` | `{}` | Chặn chuyển qua `SITE_UNDERWRITING` nếu chưa có kế nhiệm `8/8`; chỉ mở `mentorBonusUnlocked` khi cả 2 xe đều đạt KPI vận hành thật. |
+| `/governance-ai` (`AI Advisor`) | `POST /api/v1/stores/{code}/ai-advisor/query` | `{ question }` | Read-Only AI tổng hợp dữ liệu xe dưới `62 ly`, SKU chạm ngưỡng, quỹ `30%` và xe đủ điều kiện tách tế bào (tuyệt đối không có quyền ghi DB). |
+
+---
+
+## 3. Trình Tự Nối API Từ Frontend (`src/services/ecofApi.js`)
+1. Khi mỗi bạn BE hoàn thành endpoint nào ở bảng trên, chỉ cần test xanh trên Swagger UI (`http://localhost:8080/swagger-ui.html`).
+2. Sau đó bạn Frontend (`@chstrg2208`) đổi từng hàm trong `EcofWorkspaceContext.jsx` sang gọi `fetchJson(...)` trong `ecofApi.js` (giữ nguyên fallback `offline-seed` nếu chưa bật backend).

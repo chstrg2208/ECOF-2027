@@ -1,4 +1,22 @@
 const API_BASE = '/api/v1';
+const JWT_STORAGE_KEY = 'ecof_2027_jwt';
+
+export function getStoredJwt() {
+  try {
+    return localStorage.getItem(JWT_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredJwt(token) {
+  try {
+    if (token) localStorage.setItem(JWT_STORAGE_KEY, token);
+    else localStorage.removeItem(JWT_STORAGE_KEY);
+  } catch {
+    // Ignore storage quota restrictions.
+  }
+}
 
 export const SEED_STORES = [
   {
@@ -156,13 +174,50 @@ export function calculatePnlFallback(req) {
 }
 
 async function fetchJson(path, options) {
+  const token = getStoredJwt();
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options?.headers,
+  };
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
     ...options,
+    headers,
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const payload = await res.json();
   return payload.data;
+}
+
+const DEMO_EMAIL_ROLE_MAP = {
+  'admin@ecof.vn': 'HOLDING_ADMIN',
+  'mp@ecof.vn': 'STORE_MP',
+  'minh.barista@ecof.vn': 'BARISTA_PARTNER',
+  'lan.associate@ecof.vn': 'ASSOCIATE',
+};
+
+export async function loginWithCredentials(email, password) {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  try {
+    const data = await fetchJson('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: cleanEmail, password }),
+    });
+    if (data?.accessToken) {
+      setStoredJwt(data.accessToken);
+    }
+    return { ok: true, mode: 'live-jwt', roleKey: data?.role || DEMO_EMAIL_ROLE_MAP[cleanEmail] || 'HOLDING_ADMIN', data };
+  } catch {
+    const matchedRole = DEMO_EMAIL_ROLE_MAP[cleanEmail];
+    if (!matchedRole) {
+      return { ok: false, message: 'Email không thuộc 4 tài khoản ECOF mẫu (admin@ecof.vn, mp@ecof.vn, minh.barista@ecof.vn, lan.associate@ecof.vn).' };
+    }
+    if (!password || password.length < 4) {
+      return { ok: false, message: 'Mật khẩu demo cần tối thiểu 4 ký tự (mặc định: ecof2027).' };
+    }
+    setStoredJwt('');
+    return { ok: true, mode: 'demo-crm', roleKey: matchedRole };
+  }
 }
 
 export async function fetchStores() {

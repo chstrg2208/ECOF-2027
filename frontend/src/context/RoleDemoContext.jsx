@@ -1,8 +1,10 @@
 import { createContext, useContext, useState } from 'react';
+import { getStoredJwt, loginWithCredentials, setStoredJwt } from '../services/ecofApi';
 
 export const DEMO_PROFILES = [
   {
     key: 'HOLDING_ADMIN',
+    email: 'admin@ecof.vn',
     fullName: 'Trương Chí Trung',
     roleLabel: 'ECOF Holding Admin',
     careerLevel: 'Area Development Partner',
@@ -13,6 +15,7 @@ export const DEMO_PROFILES = [
   },
   {
     key: 'STORE_MP',
+    email: 'mp@ecof.vn',
     fullName: 'Nguyễn Hoàng Nam',
     roleLabel: 'Store Managing Partner',
     careerLevel: 'Store Managing Partner',
@@ -23,6 +26,7 @@ export const DEMO_PROFILES = [
   },
   {
     key: 'BARISTA_PARTNER',
+    email: 'minh.barista@ecof.vn',
     fullName: 'Trần Nhật Minh',
     roleLabel: 'Barista Partner',
     careerLevel: 'Barista Partner',
@@ -33,6 +37,7 @@ export const DEMO_PROFILES = [
   },
   {
     key: 'ASSOCIATE',
+    email: 'lan.associate@ecof.vn',
     fullName: 'Lê Ngọc Lan',
     roleLabel: 'Associate (Học việc)',
     careerLevel: 'Associate',
@@ -48,13 +53,31 @@ const RoleDemoContext = createContext(null);
 export function RoleDemoProvider({ children }) {
   const [activeKey, setActiveKey] = useState('HOLDING_ADMIN');
   const [activeStoreCode, setActiveStoreCode] = useState('M1-HCM-001');
+  const [authMode, setAuthMode] = useState(() => (getStoredJwt() ? 'live-jwt' : 'demo-crm'));
   const activeProfile = DEMO_PROFILES.find((p) => p.key === activeKey) || DEMO_PROFILES[0];
+
+  const quickSwitchRole = (roleKey) => {
+    setStoredJwt('');
+    setAuthMode('demo-crm');
+    setActiveKey(roleKey);
+  };
+
+  const loginByEmail = async (email, password) => {
+    const res = await loginWithCredentials(email, password);
+    if (!res.ok) return res;
+    setAuthMode(res.mode);
+    setActiveKey(res.roleKey);
+    return res;
+  };
 
   return (
     <RoleDemoContext.Provider
       value={{
         activeKey,
-        setActiveKey,
+        setActiveKey: quickSwitchRole,
+        quickSwitchRole,
+        loginByEmail,
+        authMode,
         activeProfile,
         profiles: DEMO_PROFILES,
         activeStoreCode,

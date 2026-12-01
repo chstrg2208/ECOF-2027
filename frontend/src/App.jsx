@@ -9,6 +9,7 @@ import OwnershipWalletPage from './pages/OwnershipWalletPage';
 import AcademyAndCellPage from './pages/AcademyAndCellPage';
 import GovernanceAndAiPage from './pages/GovernanceAndAiPage';
 import OnboardingGuidePage from './pages/OnboardingGuidePage';
+import LoginPage from './pages/LoginPage';
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
       <EcofWorkspaceProvider>
         <BrowserRouter>
           <Routes>
+            <Route path="/login" element={<LoginPage />} />
             <Route path="/" element={<EcofShellLayout />}>
               <Route index element={<OverviewDashboardPage />} />
               <Route path="pos-supply" element={<PosAndSupplyPage />} />

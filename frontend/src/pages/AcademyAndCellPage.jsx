@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Columns3, List, Lock, Unlock } from 'lucide-react';
+import { ArrowUpRight, Award, CheckCircle2, ChevronLeft, ChevronRight, Columns3, GitBranch, List, Lock, Unlock } from 'lucide-react';
 import { ACADEMY_COMPETENCIES, CAREER_LEVELS } from '../data/ecofSeedData';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import AcademyQuizAndCellModal from '../components/AcademyQuizAndCellModal';
 import SavedViewTabs from '../components/SavedViewTabs';
 import SlideOverDrawer from '../components/SlideOverDrawer';
 
@@ -16,13 +17,14 @@ const CELL_COLUMNS = [
 
 export default function AcademyAndCellPage() {
   const { activeProfile } = useRoleDemo();
-  const { staffAcademy, cellReplications, toggleCompetencySignOff, promoteStaffTier, advanceCellStage } = useEcofWorkspace();
+  const { stores, staffAcademy, cellReplications, toggleCompetencySignOff, promoteStaffTier, advanceCellStage, submitAcademyQuizScore, createCellReplicationProposal } = useEcofWorkspace();
 
   const [view, setView] = useState('cell-kanban');
   const [search, setSearch] = useState('');
   const [collapsedCols, setCollapsedCols] = useState({});
   const [selectedStaffId, setSelectedStaffId] = useState(staffAcademy[0]?.id || 'staff-01');
   const [drawerCard, setDrawerCard] = useState(null);
+  const [modalMode, setModalMode] = useState(null);
   const [toast, setToast] = useState(null);
 
   const q = search.trim().toLowerCase();
@@ -48,21 +50,30 @@ export default function AcademyAndCellPage() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setView('cell-kanban')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${view === 'cell-kanban' ? 'bg-sky-50 text-sky-700' : 'text-slate-600'}`}
+            onClick={() => setModalMode('cell')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1628] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
           >
-            <Columns3 className="h-3.5 w-3.5" /> Kanban Nhân Bản
+            <GitBranch className="h-3.5 w-3.5" /> + Đề Xuất Tách Xe Mới
           </button>
-          <button
-            type="button"
-            onClick={() => setView('cell-list')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${view === 'cell-list' ? 'bg-sky-50 text-sky-700' : 'text-slate-600'}`}
-          >
-            <List className="h-3.5 w-3.5" /> List Nhân Bản
-          </button>
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            <button
+              type="button"
+              onClick={() => setView('cell-kanban')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${view === 'cell-kanban' ? 'bg-sky-50 text-sky-700' : 'text-slate-600'}`}
+            >
+              <Columns3 className="h-3.5 w-3.5" /> Kanban Nhân Bản
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('cell-list')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${view === 'cell-list' ? 'bg-sky-50 text-sky-700' : 'text-slate-600'}`}
+            >
+              <List className="h-3.5 w-3.5" /> List Nhân Bản
+            </button>
+          </div>
         </div>
       </div>
 
@@ -212,7 +223,14 @@ export default function AcademyAndCellPage() {
                 const count = st.signedOff.filter(Boolean).length;
                 return (
                   <tr key={st.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-semibold text-slate-900">{st.fullName}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">
+                      <div>{st.fullName}</div>
+                      {st.quizScore !== undefined && (
+                        <span className="mt-0.5 inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          Lý thuyết: {st.quizScore}/{st.quizTotal || 5}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 font-mono text-sky-700">{st.storeCode}</td>
                     <td className="px-4 py-3"><span className="rounded bg-slate-100 px-2 py-0.5 font-semibold">{st.tierCode}</span></td>
                     <td className="px-4 py-3">
@@ -267,13 +285,22 @@ export default function AcademyAndCellPage() {
                 </select>
                 <span className="text-xs text-slate-500">Cấp hiện tại: <strong className="text-slate-900">{selectedStaff.tierCode}</strong></span>
               </div>
-              <button
-                type="button"
-                onClick={() => setToast(promoteStaffTier(selectedStaff.id, activeProfile))}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
-              >
-                <ArrowUpRight className="h-4 w-4" /> Xét Thăng Cấp ({selectedScore}/8)
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalMode('quiz')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                >
+                  <Award className="h-4 w-4" /> Thi Sát Hạch Lý Thuyết (5 Câu)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setToast(promoteStaffTier(selectedStaff.id, activeProfile))}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  <ArrowUpRight className="h-4 w-4" /> Xét Thăng Cấp ({selectedScore}/8)
+                </button>
+              </div>
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4">
@@ -297,6 +324,20 @@ export default function AcademyAndCellPage() {
           </div>
         </div>
       )}
+
+      <AcademyQuizAndCellModal
+        open={Boolean(modalMode)}
+        mode={modalMode}
+        onClose={(res) => {
+          setModalMode(null);
+          if (res?.message) setToast(res);
+        }}
+        selectedStaff={selectedStaff}
+        stores={stores}
+        actorProfile={activeProfile}
+        onSubmitQuiz={submitAcademyQuizScore}
+        onCreateCell={createCellReplicationProposal}
+      />
 
       <SlideOverDrawer
         open={Boolean(drawerCard)}

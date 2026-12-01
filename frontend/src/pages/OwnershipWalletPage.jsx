@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Eye, Lock, Send, ShieldAlert, Unlock } from 'lucide-react';
+import { Eye, Lock, Printer, QrCode, Send, ShieldAlert, Unlock } from 'lucide-react';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import DilutionAndVestingPanel from '../components/DilutionAndVestingPanel';
+import PrintableVoucherModal from '../components/PrintableVoucherModal';
 import SavedViewTabs from '../components/SavedViewTabs';
 import SlideOverDrawer from '../components/SlideOverDrawer';
+import VietQrPaymentModal from '../components/VietQrPaymentModal';
 
 const HOLDER_BAR_COLORS = {
   HOLDING_COMPANY: 'bg-[#0A1628]',
@@ -21,9 +24,12 @@ export default function OwnershipWalletPage() {
   const [search, setSearch] = useState('');
   const [mechanism, setMechanism] = useState('DIRECT_INVESTMENT');
   const [pctAmount, setPctAmount] = useState(1);
+  const [withMatching, setWithMatching] = useState(false);
   const [evidenceRef, setEvidenceRef] = useState('PAYOS-QR-20261130');
   const [toast, setToast] = useState(null);
   const [drawerItem, setDrawerItem] = useState(null);
+  const [printOpen, setPrintOpen] = useState(false);
+  const [qrConfig, setQrConfig] = useState(null);
 
   const activeStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
   const accounts = capTables[activeStoreCode] || [];
@@ -35,6 +41,8 @@ export default function OwnershipWalletPage() {
   );
 
   const cashNeeded = Math.round((activeStore.currentValuationVnd * pctAmount) / 100);
+  const matchingPctDelta = mechanism === 'PROFIT_REINVESTMENT' && withMatching ? Number((pctAmount * 0.25).toFixed(2)) : 0;
+  const matchingCashVnd = Math.round((activeStore.currentValuationVnd * matchingPctDelta) / 100);
   const myAcc = accounts.find((a) => a.userKey === activeProfile.key);
 
   const handleSubmitEquity = () => {
@@ -45,11 +53,18 @@ export default function OwnershipWalletPage() {
     const res = submitApprovalProposal({
       storeCode: activeStoreCode,
       requestType: mechanism === 'DIRECT_INVESTMENT' ? 'EQUITY_DIRECT_BUY' : 'EQUITY_GRANT',
-      title: `${activeProfile.fullName} đề xuất ${mechanism} (+${pctAmount}%)`,
-      summary: `Chuyển +${pctAmount}% Vested từ Holding sang ${activeProfile.fullName} • Giá trị ${formatVnd(cashNeeded)}`,
+      title: `${activeProfile.fullName} đề xuất ${mechanism} (+${pctAmount}%${matchingPctDelta > 0 ? ` + ${matchingPctDelta}% Matching` : ''})`,
+      summary: `Chuyển +${(pctAmount + matchingPctDelta).toFixed(2)}% Vested từ Holding sang ${activeProfile.fullName} • Giá trị ${formatVnd(cashNeeded)}`,
       makerProfile: activeProfile,
       evidenceRef,
-      payload: { mechanism, targetUserKey: activeProfile.key, pctDelta: pctAmount, cashVnd: mechanism === 'SWEAT_EQUITY' ? 0 : cashNeeded },
+      payload: {
+        mechanism,
+        targetUserKey: activeProfile.key,
+        pctDelta: pctAmount,
+        cashVnd: mechanism === 'SWEAT_EQUITY' ? 0 : cashNeeded,
+        matchingPctDelta,
+        matchingCashVnd,
+      },
     });
     setToast(res);
   };
@@ -74,12 +89,21 @@ export default function OwnershipWalletPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">Cap-Table 60/20/15/5 & Sổ Cái Đồng Sở Hữu ({activeStore.code})</h1>
-        <p className="mt-0.5 text-sm text-slate-500">
-          Định giá cửa hàng: <strong className="num text-slate-900">{formatVnd(activeStore.currentValuationVnd)}</strong> · 1% cổ phần ={' '}
-          <strong className="num text-sky-700">{formatVnd(activeStore.currentValuationVnd / 100)}</strong>
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Cap-Table 60/20/15/5 & Sổ Cái Đồng Sở Hữu ({activeStore.code})</h1>
+          <p className="mt-0.5 text-sm text-slate-500">
+            Định giá cửa hàng: <strong className="num text-slate-900">{formatVnd(activeStore.currentValuationVnd)}</strong> · 1% cổ phần ={' '}
+            <strong className="num text-sky-700">{formatVnd(activeStore.currentValuationVnd / 100)}</strong>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPrintOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          <Printer className="h-3.5 w-3.5" /> Xuất Xác Nhận Vốn PDF
+        </button>
       </div>
 
       <SavedViewTabs
@@ -87,7 +111,7 @@ export default function OwnershipWalletPage() {
           { key: 'captable', label: 'Cap-Table Cửa Hàng', count: accounts.length },
           { key: 'ledger', label: 'Sổ Cái Giao Dịch', count: ledgerEntries.length },
           { key: 'accumulate', label: '5 Cơ Chế Tích Lũy Vốn' },
-          { key: 'protection', label: 'Mua Lại Vốn & Pha Loãng (Mục 13)' },
+          { key: 'protection', label: 'Vesting, Mua Lại & Chống Pha Loãng' },
         ]}
         activeView={view}
         onSelectView={setView}
@@ -236,9 +260,32 @@ export default function OwnershipWalletPage() {
               </label>
               <label className="block text-sm">
                 <span className="text-xs font-medium text-slate-600">Mã chứng từ / Giao dịch PayOS QR *</span>
-                <input type="text" value={evidenceRef} onChange={(e) => setEvidenceRef(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs" />
+                <div className="mt-1 flex gap-2">
+                  <input type="text" value={evidenceRef} onChange={(e) => setEvidenceRef(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs" />
+                  {mechanism !== 'SWEAT_EQUITY' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQrConfig({
+                          amountVnd: cashNeeded,
+                          description: `ECOF ${activeStore.code} ${activeProfile.key} ${pctAmount}PCT`,
+                          onConfirmed: (tx) => setEvidenceRef(tx),
+                        })
+                      }
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                    >
+                      <QrCode className="h-3.5 w-3.5" /> Tạo Mã VietQR
+                    </button>
+                  )}
+                </div>
               </label>
-              <div className="flex items-end">
+              <div className="flex flex-col justify-end gap-2">
+                {mechanism === 'PROFIT_REINVESTMENT' && (
+                  <label className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-900">
+                    <input type="checkbox" checked={withMatching} onChange={(e) => setWithMatching(e.target.checked)} className="accent-emerald-600" />
+                    Áp dụng chính sách Matching công ty đối ứng +25% (+{(pctAmount * 0.25).toFixed(2)}%)
+                  </label>
+                )}
                 <button type="button" onClick={handleSubmitEquity} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0A1628] px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800">
                   <Send className="h-3.5 w-3.5" /> Gửi Phê Duyệt ({mechanism === 'SWEAT_EQUITY' ? '0 đ' : formatVnd(cashNeeded)})
                 </button>
@@ -249,28 +296,54 @@ export default function OwnershipWalletPage() {
       )}
 
       {view === 'protection' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="space-y-4">
+          <DilutionAndVestingPanel
+            activeStore={activeStore}
+            activeProfile={activeProfile}
+            accounts={accounts}
+            myAcc={myAcc}
+            onSubmitProposal={submitApprovalProposal}
+            onOpenQr={(amountVnd, description, onConfirmed) => setQrConfig({ amountVnd, description, onConfirmed })}
+            onNotify={setToast}
+          />
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="text-base font-bold text-slate-900">Mua Lại Vốn Khi Nghỉ Việc / Chuyển Xe (Good Leaver)</h2>
             <p className="mt-1 text-xs text-slate-600">
               Phần cổ phần đã xác lập (Vested) được định giá minh bạch để mua lại theo điều kiện thanh toán rõ ràng; phần Unvested xử lý theo thỏa thuận.
             </p>
-            <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs">
-              Tài khoản: <strong>{activeProfile.fullName}</strong> · Vested: <strong className="num">{myAcc?.vestedPercentage || 0}%</strong> (Giá trị:{' '}
-              <strong className="num">{formatVnd(((myAcc?.vestedPercentage || 0) * activeStore.currentValuationVnd) / 100)}</strong>)
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-xs">
+              <span>
+                Tài khoản: <strong>{activeProfile.fullName}</strong> · Vested: <strong className="num">{myAcc?.vestedPercentage || 0}%</strong> (Giá trị:{' '}
+                <strong className="num">{formatVnd(((myAcc?.vestedPercentage || 0) * activeStore.currentValuationVnd) / 100)}</strong>)
+              </span>
+              <button type="button" onClick={handleSubmitBuyback} className="rounded-lg bg-[#0A1628] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+                Tạo Hồ Sơ Mua Lại Vốn Gửi Duyệt
+              </button>
             </div>
-            <button type="button" onClick={handleSubmitBuyback} className="mt-4 rounded-lg bg-[#0A1628] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
-              Tạo Hồ Sơ Mua Lại Vốn Gửi Duyệt
-            </button>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="text-base font-bold text-slate-900">Bổ Sung Vốn, Pha Loãng & Giải Quyết Tranh Chấp</h2>
-            <p className="mt-1 text-xs text-slate-600">
-              Mọi đợt gọi vốn mở rộng M2/M3 đều công khai nhu cầu vốn, quyền mua thêm tương ứng và mức pha loãng; đóng cửa/tranh chấp xuất trọn bộ Audit Log để kiểm tra độc lập.
-            </p>
           </div>
         </div>
       )}
+
+      <VietQrPaymentModal
+        open={Boolean(qrConfig)}
+        onClose={() => setQrConfig(null)}
+        storeCode={activeStore.code}
+        amountVnd={qrConfig?.amountVnd || 0}
+        description={qrConfig?.description || ''}
+        onConfirmed={(tx) => {
+          if (qrConfig?.onConfirmed) qrConfig.onConfirmed(tx);
+          setToast({ ok: true, message: `Đã nhận webhook PayOS xác thực mã giao dịch ${tx}.` });
+        }}
+      />
+
+      <PrintableVoucherModal
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        mode="equity"
+        store={activeStore}
+        accounts={accounts}
+        actorProfile={activeProfile}
+      />
 
       <SlideOverDrawer
         open={Boolean(drawerItem)}

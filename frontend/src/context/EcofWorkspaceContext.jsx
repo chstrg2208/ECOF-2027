@@ -9,6 +9,7 @@ import {
   INITIAL_SHIFT_LOGS,
   INITIAL_STAFF_ACADEMY,
 } from '../data/ecofExtendedSeed';
+import { applyApprovedEquityEffects, buildAuditHash, buildNewStoreAndCapTable, nowTimestamp } from './ecofWorkspaceActions';
 
 const STORAGE_KEY = 'ecof_2027_workspace_v2';
 
@@ -179,52 +180,10 @@ export function EcofWorkspaceProvider({ children }) {
     if (!checkerProfile.canApproveGovernance) return { ok: false, message: 'Chỉ ECOF Holding Admin mới có quyền phê duyệt chứng từ vốn & P&L.' };
 
     setState((prev) => {
-      let nextCapTables = prev.capTables;
-      let nextStores = prev.stores;
-      let nextLedger = prev.ledgerEntries;
-
-      if (decision === 'APPROVED') {
-        if (target.requestType === 'PNL_CLOSING' && target.payload?.reserveAddVnd) {
-          const accs = prev.capTables[target.storeCode] || [];
-          const dist = target.payload.distributableVnd || 0;
-          nextCapTables = {
-            ...prev.capTables,
-            [target.storeCode]: accs.map((a) => ({ ...a, totalProfitReceivedVnd: a.totalProfitReceivedVnd + Math.round((dist * a.vestedPercentage) / 100) })),
-          };
-          nextStores = prev.stores.map((s) => (s.code === target.storeCode ? { ...s, reserveFundBalanceVnd: s.reserveFundBalanceVnd + target.payload.reserveAddVnd } : s));
-        } else if (target.requestType === 'LEAVER_BUYBACK' && target.payload?.targetUserKey) {
-          const accs = prev.capTables[target.storeCode] || [];
-          const found = accs.find((a) => a.userKey === target.payload.targetUserKey);
-          const pct = found ? found.vestedPercentage : 0;
-          nextCapTables = {
-            ...prev.capTables,
-            [target.storeCode]: accs.map((a) => {
-              if (a.holderType === 'HOLDING_COMPANY') return { ...a, vestedPercentage: Number((a.vestedPercentage + pct).toFixed(4)) };
-              if (a.userKey === target.payload.targetUserKey) return { ...a, vestedPercentage: 0, unvestedPercentage: 0 };
-              return a;
-            }),
-          };
-          nextLedger = [
-            { id: `led-${Date.now()}`, storeCode: target.storeCode, mechanism: 'GOOD_LEAVER_BUYBACK', actor: found?.holderLabel || target.makerName, deltaVestedPct: -pct, deltaUnvestedPct: -(found?.unvestedPercentage || 0), cashVnd: target.payload.cashVnd || 0, date: nowStr().slice(0, 10), evidenceRef: target.evidenceRef },
-            ...prev.ledgerEntries,
-          ];
-        } else if (target.payload?.pctDelta && target.payload?.targetUserKey) {
-          const accs = prev.capTables[target.storeCode] || [];
-          const delta = Number(target.payload.pctDelta);
-          nextCapTables = {
-            ...prev.capTables,
-            [target.storeCode]: accs.map((a) => {
-              if (a.holderType === 'HOLDING_COMPANY') return { ...a, vestedPercentage: Math.max(0, Number((a.vestedPercentage - delta).toFixed(4))) };
-              if (a.userKey === target.payload.targetUserKey) return { ...a, vestedPercentage: Number((a.vestedPercentage + delta).toFixed(4)) };
-              return a;
-            }),
-          };
-          nextLedger = [
-            { id: `led-${Date.now()}`, storeCode: target.storeCode, mechanism: target.payload.mechanism || 'DIRECT_INVESTMENT', actor: target.makerName, deltaVestedPct: delta, deltaUnvestedPct: 0, cashVnd: target.payload.cashVnd || 0, date: nowStr().slice(0, 10), evidenceRef: target.evidenceRef },
-            ...prev.ledgerEntries,
-          ];
-        }
-      }
+      const { nextCapTables, nextStores, nextLedger } =
+        decision === 'APPROVED'
+          ? applyApprovedEquityEffects(prev, target)
+          : { nextCapTables: prev.capTables, nextStores: prev.stores, nextLedger: prev.ledgerEntries };
 
       return {
         ...prev,
@@ -233,7 +192,7 @@ export function EcofWorkspaceProvider({ children }) {
         ledgerEntries: nextLedger,
         approvals: prev.approvals.map((a) => (a.id === approvalId ? { ...a, status: decision, checkerName: checkerProfile.fullName } : a)),
         auditLogs: [
-          { id: `aud-${Date.now()}`, timestamp: nowStr(), actor: `${checkerProfile.fullName} (Admin)`, action: `${decision} ${target.code}: ${target.title}`, evidenceRef: target.evidenceRef, hash: `SHA256:${Math.random().toString(16).slice(2, 8)}...` },
+          { id: `aud-${Date.now()}`, timestamp: nowStr(), actor: `${checkerProfile.fullName} (Admin)`, action: `${decision} ${target.code}: ${target.title}`, evidenceRef: target.evidenceRef, hash: buildAuditHash() },
           ...prev.auditLogs,
         ],
       };
@@ -293,6 +252,92 @@ export function EcofWorkspaceProvider({ children }) {
     return { ok: true, message: `Đã chuyển ${card.code} sang bước ${nextStage}.` };
   };
 
+  const createStore = (input, actorProfile) => {
+    if (!actorProfile?.canApproveGovernance) {
+      return { ok: false, message: 'Chỉ ECOF Holding Admin mới có quyền khởi tạo điểm bán mới.' };
+    }
+    const cleanCode = (input.code || '').trim().toUpperCase();
+    if (!cleanCode || !input.name?.trim() || !input.district?.trim()) {
+      return { ok: false, message: 'Vui lòng nhập đầy đủ Mã cửa hàng, Tên điểm bán và Quận/Huyện.' };
+    }
+    if (state.stores.some((s) => s.code === cleanCode)) {
+      return { ok: false, message: `Mã cửa hàng ${cleanCode} đã tồn tại trên hệ thống.` };
+    }
+    const { store, accounts } = buildNewStoreAndCapTable(input);
+    setState((prev) => ({
+      ...prev,
+      stores: [store, ...prev.stores],
+      capTables: { ...prev.capTables, [store.code]: accounts },
+      auditLogs: [
+        { id: `aud-${Date.now()}`, timestamp: nowTimestamp(), actor: actorProfile.fullName, action: `Khởi tạo điểm bán ${store.code} (${store.storeFormat} · ${store.legalStage})`, evidenceRef: `OPEN-${store.code}`, hash: buildAuditHash() },
+        ...prev.auditLogs,
+      ],
+    }));
+    return { ok: true, storeCode: store.code, message: `Đã mở điểm bán ${store.code} (${store.name}) và khởi tạo Cap-Table 100%.` };
+  };
+
+  const recordInventoryWastage = (ingredientId, qty, reason, actorName) => {
+    const item = state.inventory.find((i) => i.id === ingredientId);
+    const numQty = Number(qty);
+    if (!item || numQty <= 0) return { ok: false, message: 'Số lượng hao hụt phải lớn hơn 0.' };
+    setState((prev) => ({
+      ...prev,
+      inventory: prev.inventory.map((i) => (i.id === ingredientId ? { ...i, stockQty: Math.max(0, i.stockQty - numQty) } : i)),
+      auditLogs: [
+        { id: `aud-${Date.now()}`, timestamp: nowTimestamp(), actor: actorName, action: `Ghi nhận hao hụt kho ${item.sku}: -${numQty} ${item.unit} (${reason || 'Hao hụt pha chế'})`, evidenceRef: `WASTE-${item.sku}`, hash: buildAuditHash() },
+        ...prev.auditLogs,
+      ],
+    }));
+    return { ok: true, message: `Đã ghi nhận hao hụt -${numQty} ${item.unit} ${item.name} vào Audit Log.` };
+  };
+
+  const submitAcademyQuizScore = (staffId, score, total, actorName) => {
+    setState((prev) => ({
+      ...prev,
+      staffAcademy: prev.staffAcademy.map((st) => (st.id === staffId ? { ...st, quizScore: score, quizTotal: total } : st)),
+      auditLogs: [
+        { id: `aud-${Date.now()}`, timestamp: nowTimestamp(), actor: actorName, action: `Nộp bài sát hạch Ownership Academy: đạt ${score}/${total} câu`, evidenceRef: `ACADEMY-QUIZ-${score}OF${total}`, hash: buildAuditHash() },
+        ...prev.auditLogs,
+      ],
+    }));
+    return { ok: true, message: `Đã lưu kết quả sát hạch lý thuyết (${score}/${total} điểm).` };
+  };
+
+  const createCellReplicationProposal = (form, actorProfile) => {
+    const mother = state.stores.find((s) => s.code === form.motherStoreCode);
+    if (!mother) return { ok: false, message: 'Không tìm thấy cửa hàng mẹ.' };
+    if (mother.avgCupsPerDay < 62) {
+      return { ok: false, message: `Chặn chống đa cấp (Mục 10): Xe mẹ ${mother.code} mới đạt ${mother.avgCupsPerDay} ly/ngày (< 62 ly hòa vốn), chưa đủ điều kiện tách xe.` };
+    }
+    if (!form.title?.trim() || !form.successorName?.trim()) {
+      return { ok: false, message: 'Vui lòng nhập Tên điểm mở mới và Người kế nhiệm.' };
+    }
+    const newCard = {
+      id: `cell-${Date.now()}`,
+      code: `CELL-00${state.cellReplications.length + 1}`,
+      title: form.title.trim(),
+      storeFormat: form.storeFormat || 'M1_CART',
+      capitalVnd: Number(form.capitalVnd) || 60000000,
+      mentorName: form.mentorName?.trim() || mother.managerName,
+      successorName: form.successorName.trim(),
+      stage: 'MOTHER_STORE_CHECK',
+      expectedCupsPerDay: Number(form.expectedCupsPerDay) || 88,
+      motherStoreProfitable: true,
+      successorReady: true,
+      newStoreKpiPassed: false,
+      mentorBonusUnlocked: false,
+    };
+    setState((prev) => ({
+      ...prev,
+      cellReplications: [newCard, ...prev.cellReplications],
+      auditLogs: [
+        { id: `aud-${Date.now()}`, timestamp: nowTimestamp(), actor: actorProfile.fullName, action: `Đề xuất nhân bản ${newCard.code} (${newCard.title}) từ ${mother.code}`, evidenceRef: newCard.code, hash: buildAuditHash() },
+        ...prev.auditLogs,
+      ],
+    }));
+    return { ok: true, message: `Đã tạo hồ sơ ${newCard.code} (${newCard.title}) trên Pipeline Nhân Bản.` };
+  };
+
   return (
     <EcofWorkspaceContext.Provider
       value={{
@@ -300,14 +345,18 @@ export function EcofWorkspaceProvider({ children }) {
         apiOnline,
         resetDemoWorkspace,
         addEntityNote,
+        createStore,
         sellPosOrder,
         closeShiftToMonthlyDraft,
         restockFromHolding,
+        recordInventoryWastage,
         submitApprovalProposal,
         decideApproval,
         toggleCompetencySignOff,
         promoteStaffTier,
+        submitAcademyQuizScore,
         advanceCellStage,
+        createCellReplicationProposal,
       }}
     >
       {children}

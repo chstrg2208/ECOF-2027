@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, CheckCircle2, PackagePlus, ShoppingBag, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, MinusCircle, PackagePlus, ShoppingBag, Trash2 } from 'lucide-react';
 import { MENU_ITEMS } from '../data/ecofSeedData';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
@@ -8,7 +8,7 @@ import SavedViewTabs from '../components/SavedViewTabs';
 
 export default function PosAndSupplyPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
-  const { stores, inventory, shiftLogs, sellPosOrder, closeShiftToMonthlyDraft, restockFromHolding } = useEcofWorkspace();
+  const { stores, inventory, shiftLogs, sellPosOrder, closeShiftToMonthlyDraft, restockFromHolding, recordInventoryWastage } = useEcofWorkspace();
 
   const [view, setView] = useState('pos');
   const [search, setSearch] = useState('');
@@ -249,13 +249,22 @@ export default function PosAndSupplyPage() {
                         <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">{inv.catalogVersion}</span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setToast(restockFromHolding(inv.id, 2, activeProfile.fullName))}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#0A1628] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-                        >
-                          <PackagePlus className="h-3.5 w-3.5" /> Nhập +2 gói
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setToast(recordInventoryWastage(inv.id, inv.packSize, 'Hao hụt pha chế / Hết hạn ca', activeProfile.fullName))}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                          >
+                            <MinusCircle className="h-3.5 w-3.5" /> Báo hao hụt
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setToast(restockFromHolding(inv.id, 2, activeProfile.fullName))}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0A1628] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                          >
+                            <PackagePlus className="h-3.5 w-3.5" /> Nhập +2 gói
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

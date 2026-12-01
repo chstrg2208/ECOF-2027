@@ -6,6 +6,7 @@ import {
   Coffee,
   GraduationCap,
   LayoutDashboard,
+  LogIn,
   Menu,
   PieChart,
   RotateCcw,
@@ -196,6 +197,14 @@ export default function EcofShellLayout() {
           >
             <RotateCcw className="h-4 w-4" />
           </button>
+          <Link
+            to="/login"
+            title="Đăng nhập / Đổi tài khoản"
+            className="hidden h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:inline-flex"
+          >
+            <LogIn className="h-3.5 w-3.5 text-slate-600" />
+            <span className="hidden lg:inline">Đăng nhập</span>
+          </Link>
         </div>
       </header>
 
@@ -261,6 +270,13 @@ export default function EcofShellLayout() {
                     </NavLink>
                   );
                 })}
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="mt-2 flex items-center gap-2.5 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10"
+                >
+                  <LogIn className="h-4 w-4" /> Đăng nhập / Đổi tài khoản
+                </Link>
               </nav>
             </div>
           </div>

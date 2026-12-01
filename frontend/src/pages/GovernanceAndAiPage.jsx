@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { Bot, Check, Eye, ShieldAlert, ShieldCheck, X } from 'lucide-react';
-import { formatVnd } from '../services/ecofApi';
+import { Check, Eye, ShieldCheck, X } from 'lucide-react';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import AiAdvisorConsole from '../components/AiAdvisorConsole';
 import SavedViewTabs from '../components/SavedViewTabs';
 import SlideOverDrawer from '../components/SlideOverDrawer';
 
 export default function GovernanceAndAiPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
-  const { stores, inventory, approvals, auditLogs, decideApproval, restockFromHolding } = useEcofWorkspace();
+  const { stores, inventory, approvals, auditLogs, cellReplications, decideApproval, restockFromHolding } = useEcofWorkspace();
 
   const [view, setView] = useState('pending');
   const [search, setSearch] = useState('');
@@ -16,8 +16,6 @@ export default function GovernanceAndAiPage() {
   const [toast, setToast] = useState(null);
 
   const activeStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
-  const lowStockItems = inventory.filter((i) => i.stockQty <= i.minAlertQty);
-  const forecastedCups = Math.max(70, Math.round(activeStore.avgCupsPerDay * 1.12));
 
   const q = search.trim().toLowerCase();
   const filteredApprovals = approvals.filter((a) => {
@@ -153,50 +151,15 @@ export default function GovernanceAndAiPage() {
       )}
 
       {view === 'ai' && (
-        <div className="space-y-4">
-          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-            <span>
-              <strong>Chốt chặn AI Read-Only (Mục 12):</strong> AI Business Advisor chỉ đọc dữ liệu POS/Kho để dự báo nhu cầu, gợi ý nhập kho và ca làm — không có quyền tự ý thay đổi tỷ lệ vốn hay phân phối lợi nhuận.
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-sky-700">
-                <Bot className="h-4 w-4" /> Dự báo nhu cầu tuần tới ({activeStore.code})
-              </div>
-              <div className="num mt-2 text-2xl font-bold text-slate-900">{forecastedCups} ly / ngày</div>
-              <p className="mt-1 text-xs text-slate-600">Cao hơn mốc hòa vốn 62 ly/ngày (+{forecastedCups - 62} ly). Khung giờ cao điểm: 07:00–10:30.</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="text-xs font-bold text-sky-700">Gợi ý xếp lịch ca làm việc</div>
-              <div className="mt-2 text-2xl font-bold text-slate-900">2 Barista ca sáng</div>
-              <p className="mt-1 text-xs text-slate-600">Giữ tổng quỹ lương trong mức {formatVnd(activeStore.laborCostVnd)}/tháng.</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="text-xs font-bold text-sky-700">Đề xuất nhập kho ({lowStockItems.length} SKU thấp)</div>
-              <div className="mt-2 space-y-2">
-                {lowStockItems.length === 0 ? (
-                  <p className="text-xs text-emerald-700">Tồn kho hiện tại an toàn cho 5 ngày tới.</p>
-                ) : (
-                  lowStockItems.map((inv) => (
-                    <div key={inv.id} className="flex items-center justify-between text-xs">
-                      <span>{inv.name} ({inv.stockQty} {inv.unit})</span>
-                      <button
-                        type="button"
-                        onClick={() => setToast(restockFromHolding(inv.id, 1, `${activeProfile.fullName} (Theo AI)`))}
-                        className="rounded bg-[#0A1628] px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
-                      >
-                        Nhập +1 gói
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <AiAdvisorConsole
+          activeStore={activeStore}
+          stores={stores}
+          inventory={inventory}
+          cellReplications={cellReplications}
+          activeProfile={activeProfile}
+          onRestock={restockFromHolding}
+          onToast={setToast}
+        />
       )}
 
       <SlideOverDrawer

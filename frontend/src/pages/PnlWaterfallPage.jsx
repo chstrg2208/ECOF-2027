@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, RotateCcw, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Printer, RotateCcw, Send } from 'lucide-react';
 import { calculatePnlFallback, formatVnd, simulatePnl } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import PrintableVoucherModal from '../components/PrintableVoucherModal';
 import SavedViewTabs from '../components/SavedViewTabs';
 
 const DEFAULT_PARAMS = {
@@ -32,6 +33,7 @@ export default function PnlWaterfallPage() {
   const [result, setResult] = useState(() => calculatePnlFallback(DEFAULT_PARAMS));
   const [apiSource, setApiSource] = useState('offline-calc');
   const [evidenceRef, setEvidenceRef] = useState(`BANK-STMT-${activeStoreCode}-1126`);
+  const [printOpen, setPrintOpen] = useState(false);
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
@@ -103,6 +105,13 @@ export default function PnlWaterfallPage() {
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Chuẩn 100 ly
+          </button>
+          <button
+            type="button"
+            onClick={() => setPrintOpen(true)}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Printer className="h-3.5 w-3.5" /> Xuất Phiếu PDF
           </button>
         </div>
       </div>
@@ -276,6 +285,15 @@ export default function PnlWaterfallPage() {
           </table>
         </div>
       )}
+
+      <PrintableVoucherModal
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        mode="pnl"
+        store={activeStore}
+        pnlResult={result}
+        actorProfile={activeProfile}
+      />
     </div>
   );
 }
