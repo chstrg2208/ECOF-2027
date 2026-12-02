@@ -1,28 +1,85 @@
 import { useState } from 'react';
 import { AlertCircle, CheckCircle2, Minus, MinusCircle, PackagePlus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
-import { MENU_ITEMS } from '../data/ecofSeedData';
+import { MENU_ITEMS, SHIFT_DEFINITIONS } from '../data/ecofSeedData';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import { ensureStoreShifts } from '../context/ecofWorkspaceActions';
+import PosThreeShiftPanel from '../components/PosThreeShiftPanel';
 import SavedViewTabs from '../components/SavedViewTabs';
+
+const SHIFT_SLOT_STYLE = {
+  MORNING: 'bg-amber-50 text-amber-800 border-amber-200',
+  AFTERNOON: 'bg-sky-50 text-sky-800 border-sky-200',
+  EVENING: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+};
+
+const INVENTORY_CAT_LABEL = {
+  INGREDIENT: 'Nguyên liệu & Bao bì',
+  EQUIPMENT: 'Thiết bị chuẩn hóa',
+};
 
 export default function PosAndSupplyPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
-  const { stores, inventory, shiftLogs, sellPosOrder, closeShiftToMonthlyDraft, restockFromHolding, recordInventoryWastage } = useEcofWorkspace();
+  const {
+    stores,
+    inventory,
+    shiftLogs,
+    sellPosOrder,
+    selectPosShift,
+    reopenPosShift,
+    closeShiftToMonthlyDraft,
+    restockFromHolding,
+    recordInventoryWastage,
+  } = useEcofWorkspace();
 
   const [view, setView] = useState('pos');
-  const [supplyCategory, setSupplyCategory] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [menuCategory, setMenuCategory] = useState('ALL');
+  const [shiftStoreFilter, setShiftStoreFilter] = useState('ALL');
+  const [shiftSlotFilter, setShiftSlotFilter] = useState('ALL');
+  const [shiftStaffFilter, setShiftStaffFilter] = useState('ALL');
+  const [supplyCategory, setSupplyCategory] = useState('ALL');
+  const [supplyStockFilter, setSupplyStockFilter] = useState('ALL');
+  const [supplyUnitFilter, setSupplyUnitFilter] = useState('ALL');
   const [cart, setCart] = useState([]);
   const [toast, setToast] = useState(null);
 
-  const activeStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
-  const filteredInventory = inventory.filter(
-    (i) =>
-      (supplyCategory === 'ALL' || i.category === supplyCategory) &&
-      (!search.trim() || `${i.sku} ${i.name}`.toLowerCase().includes(search.toLowerCase())),
+  const rawActiveStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
+  const activeStore = ensureStoreShifts(rawActiveStore);
+  const activeSlot = activeStore.shiftsToday?.[activeStore.activeShiftKey || 'AFTERNOON'];
+
+  const menuCategories = [...new Set(MENU_ITEMS.map((m) => m.category))];
+  const filteredMenu = MENU_ITEMS.filter(
+    (m) =>
+      (menuCategory === 'ALL' || m.category === menuCategory) &&
+      (!search.trim() || `${m.name} ${m.category}`.toLowerCase().includes(search.toLowerCase())),
   );
-  const filteredShifts = shiftLogs.filter((sh) => !search.trim() || `${sh.storeCode} ${sh.staffName} ${sh.shiftName}`.toLowerCase().includes(search.toLowerCase()));
+
+  const shiftStores = [...new Set(shiftLogs.map((s) => s.storeCode))];
+  const shiftStaffs = [...new Set(shiftLogs.map((s) => s.staffName))];
+  const filteredShifts = shiftLogs.filter((sh) => {
+    const q = search.trim().toLowerCase();
+    const matchSearch = !q || `${sh.storeCode} ${sh.staffName} ${sh.shiftName}`.toLowerCase().includes(q);
+    if (!matchSearch) return false;
+    if (shiftStoreFilter !== 'ALL' && sh.storeCode !== shiftStoreFilter) return false;
+    if (shiftSlotFilter !== 'ALL' && sh.shiftSlot !== shiftSlotFilter) return false;
+    if (shiftStaffFilter !== 'ALL' && sh.staffName !== shiftStaffFilter) return false;
+    return true;
+  });
+
+  const supplyUnits = [...new Set(inventory.map((i) => i.unit))];
+  const filteredInventory = inventory.filter((i) => {
+    const low = i.stockQty <= i.minAlertQty;
+    const q = search.trim().toLowerCase();
+    const matchSearch = !q || `${i.sku} ${i.name} ${i.catalogVersion}`.toLowerCase().includes(q);
+    if (!matchSearch) return false;
+    if (supplyCategory !== 'ALL' && i.category !== supplyCategory) return false;
+    if (supplyStockFilter === 'LOW' && !low) return false;
+    if (supplyStockFilter === 'OK' && low) return false;
+    if (supplyUnitFilter !== 'ALL' && i.unit !== supplyUnitFilter) return false;
+    return true;
+  });
 
   const addItem = (item) => {
     setCart((prev) => {
@@ -40,9 +97,19 @@ export default function PosAndSupplyPage() {
     );
   };
 
+  const resetAllFilters = () => {
+    setSearch('');
+    setMenuCategory('ALL');
+    setShiftStoreFilter('ALL');
+    setShiftSlotFilter('ALL');
+    setShiftStaffFilter('ALL');
+    setSupplyCategory('ALL');
+    setSupplyStockFilter('ALL');
+    setSupplyUnitFilter('ALL');
+  };
+
   const cartTotal = cart.reduce((s, l) => s + l.item.priceVnd * l.qty, 0);
   const cartCups = cart.reduce((s, l) => s + l.qty, 0);
-  const breakEvenPct = Math.min(100, Math.round((activeStore.openShiftCups / 62) * 100));
 
   const views = [
     { key: 'pos', label: 'Quầy Bán POS Lite', count: MENU_ITEMS.length },
@@ -50,13 +117,88 @@ export default function PosAndSupplyPage() {
     { key: 'supply', label: 'Kho BOM, Thiết Bị & Giá Công Khai', count: inventory.length },
   ];
 
+  const activeFilters =
+    view === 'pos'
+      ? [
+          {
+            key: 'menuCategory',
+            label: 'Nhóm món',
+            value: menuCategory,
+            onChange: setMenuCategory,
+            options: [{ value: 'ALL', label: 'Tất cả' }, ...menuCategories.map((c) => ({ value: c, label: c }))],
+          },
+        ]
+      : view === 'shifts'
+        ? [
+            {
+              key: 'shiftStore',
+              label: 'Cửa hàng',
+              value: shiftStoreFilter,
+              onChange: setShiftStoreFilter,
+              options: [{ value: 'ALL', label: 'Tất cả' }, ...shiftStores.map((c) => ({ value: c, label: c }))],
+            },
+            {
+              key: 'shiftSlot',
+              label: 'Khung ca',
+              value: shiftSlotFilter,
+              onChange: setShiftSlotFilter,
+              options: [
+                { value: 'ALL', label: 'Cả 3 ca' },
+                ...SHIFT_DEFINITIONS.map((d) => ({ value: d.key, label: `${d.label} (${d.timeRange})` })),
+              ],
+            },
+            {
+              key: 'shiftStaff',
+              label: 'Nhân sự',
+              value: shiftStaffFilter,
+              onChange: setShiftStaffFilter,
+              options: [{ value: 'ALL', label: 'Tất cả' }, ...shiftStaffs.map((st) => ({ value: st, label: st }))],
+            },
+          ]
+        : [
+            {
+              key: 'supplyCategory',
+              label: 'Phân loại',
+              value: supplyCategory,
+              onChange: setSupplyCategory,
+              options: [
+                { value: 'ALL', label: 'Tất cả' },
+                { value: 'INGREDIENT', label: 'Nguyên liệu & Bao bì' },
+                { value: 'EQUIPMENT', label: 'Thiết bị chuẩn hóa' },
+              ],
+            },
+            {
+              key: 'supplyStock',
+              label: 'Tồn kho',
+              value: supplyStockFilter,
+              onChange: setSupplyStockFilter,
+              options: [
+                { value: 'ALL', label: 'Tất cả' },
+                { value: 'LOW', label: 'Sắp hết (Cần nhập)' },
+                { value: 'OK', label: 'Đủ định mức' },
+              ],
+            },
+            {
+              key: 'supplyUnit',
+              label: 'Đơn vị',
+              value: supplyUnitFilter,
+              onChange: setSupplyUnitFilter,
+              options: [{ value: 'ALL', label: 'Tất cả' }, ...supplyUnits.map((u) => ({ value: u, label: u }))],
+            },
+          ];
+
+  const currentResultCount =
+    view === 'pos' ? filteredMenu.length : view === 'shifts' ? filteredShifts.length : filteredInventory.length;
+  const currentTotalCount =
+    view === 'pos' ? MENU_ITEMS.length : view === 'shifts' ? shiftLogs.length : inventory.length;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900">POS Lite & Chuỗi Cung Ứng Minh Bạch ({activeStore.code})</h1>
           <p className="mt-0.5 text-sm text-slate-500">
-            Bán đơn tự trừ tồn kho theo định mức BOM, chốt ca đẩy doanh thu sang P&L và nhập hàng theo bảng giá công khai Holding.
+            Vận hành đủ 3 ca Sáng · Chiều · Tối mỗi ngày, tự trừ tồn kho theo BOM và nhập hàng theo bảng giá công khai Holding.
           </p>
         </div>
       </div>
@@ -65,9 +207,19 @@ export default function PosAndSupplyPage() {
         views={views}
         activeView={view}
         onSelectView={setView}
-        searchValue={view === 'pos' ? null : search}
-        onSearchChange={view === 'pos' ? null : setSearch}
-        searchPlaceholder="Tìm mã SKU, tên nguyên liệu hoặc ca bán..."
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={
+          view === 'pos'
+            ? 'Tìm tên đồ uống...'
+            : view === 'shifts'
+              ? 'Tìm mã xe, khung ca, nhân sự...'
+              : 'Tìm mã SKU, tên nguyên liệu...'
+        }
+        filters={activeFilters}
+        onResetFilters={resetAllFilters}
+        resultCount={currentResultCount}
+        totalCount={currentTotalCount}
       />
 
       {toast && (
@@ -80,44 +232,16 @@ export default function PosAndSupplyPage() {
       {view === 'pos' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-medium text-slate-500">Doanh thu ca đang mở tại {activeStore.code}</div>
-                  <div className="num mt-0.5 text-lg font-bold text-slate-900">
-                    {activeStore.openShiftCups} ly · {formatVnd(activeStore.openShiftRevenueVnd)}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setToast(sellPosOrder(activeStoreCode, [{ item: MENU_ITEMS[1], qty: 100 }]))}
-                    className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100"
-                  >
-                    + Giả lập ca 100 ly (2,2tr)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setToast(closeShiftToMonthlyDraft(activeStoreCode, activeProfile.fullName))}
-                    className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
-                  >
-                    Chốt Ca Sang P&L Tháng
-                  </button>
-                </div>
-              </div>
-              <div className="mt-3">
-                <div className="flex justify-between text-xs text-slate-500">
-                  <span>Tiến độ hòa vốn ngày (Mục tiêu 62 ly/ngày)</span>
-                  <strong className="num text-slate-800">{activeStore.openShiftCups} / 62 ly ({breakEvenPct}%)</strong>
-                </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-sky-600 transition-all" style={{ width: `${breakEvenPct}%` }} />
-                </div>
-              </div>
-            </div>
+            <PosThreeShiftPanel
+              store={activeStore}
+              onSelectShift={(shiftKey) => setToast(selectPosShift(activeStoreCode, shiftKey))}
+              onReopenShift={(shiftKey) => setToast(reopenPosShift(activeStoreCode, shiftKey, activeProfile.fullName))}
+              onSimulateShiftSales={(shiftKey) => setToast(sellPosOrder(activeStoreCode, [{ item: MENU_ITEMS[1], qty: 40 }], shiftKey))}
+              onCloseShift={(shiftKey) => setToast(closeShiftToMonthlyDraft(activeStoreCode, activeProfile.fullName, shiftKey))}
+            />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-              {MENU_ITEMS.map((item) => (
+              {filteredMenu.map((item) => (
                 <button
                   key={item.id}
                   type="button"
@@ -141,9 +265,14 @@ export default function PosAndSupplyPage() {
           <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5">
             <div>
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <ShoppingBag className="h-4 w-4 text-sky-600" /> Hóa Đơn Quầy ({cartCups} ly)
-                </h2>
+                <div>
+                  <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <ShoppingBag className="h-4 w-4 text-sky-600" /> Hóa Đơn Quầy ({cartCups} ly)
+                  </h2>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Ghi nhận vào: <strong className="text-sky-700">{activeSlot?.label || 'Ca Chiều'} ({activeSlot?.timeRange || '11:30–17:00'})</strong>
+                  </p>
+                </div>
                 {cart.length > 0 && (
                   <button type="button" onClick={() => setCart([])} className="text-xs font-semibold text-rose-600 hover:underline">
                     Xóa hết
@@ -203,7 +332,7 @@ export default function PosAndSupplyPage() {
                 type="button"
                 disabled={cart.length === 0}
                 onClick={() => {
-                  const res = sellPosOrder(activeStoreCode, cart);
+                  const res = sellPosOrder(activeStoreCode, cart, activeStore.activeShiftKey);
                   setToast(res);
                   if (res.ok) setCart([]);
                 }}
@@ -218,41 +347,49 @@ export default function PosAndSupplyPage() {
 
       {view === 'shifts' && (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Cửa hàng</th>
-                <th className="px-4 py-3">Ca bán</th>
-                <th className="px-4 py-3">Nhân sự chốt ca</th>
-                <th className="px-4 py-3 text-right">Số ly</th>
-                <th className="px-4 py-3 text-right">Doanh thu đã đẩy P&L</th>
-                <th className="px-4 py-3">Thời gian</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredShifts.length === 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
-                  <td colSpan="6" className="px-4 py-8 text-center text-xs text-slate-500">
-                    Không tìm thấy ca bán phù hợp.{' '}
-                    <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
-                      Xóa bộ lọc
-                    </button>
-                  </td>
+                  <th className="w-10 px-3 py-3 text-center">#</th>
+                  <th className="px-4 py-3">Cửa hàng</th>
+                  <th className="px-4 py-3">Khung ca bán</th>
+                  <th className="px-4 py-3">Nhân sự chốt ca</th>
+                  <th className="px-4 py-3 text-right">Số ly</th>
+                  <th className="px-4 py-3 text-right">Doanh thu đã đẩy P&L</th>
+                  <th className="px-4 py-3">Thời gian chốt</th>
                 </tr>
-              ) : (
-                filteredShifts.map((sh) => (
-                  <tr key={sh.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-mono font-bold text-sky-700">{sh.storeCode}</td>
-                    <td className="px-4 py-3 font-medium text-slate-900">{sh.shiftName}</td>
-                    <td className="px-4 py-3 text-slate-700">{sh.staffName}</td>
-                    <td className="px-4 py-3 text-right font-bold">{sh.cups} ly</td>
-                    <td className="px-4 py-3 text-right font-semibold text-emerald-700">{formatVnd(sh.revenueVnd)}</td>
-                    <td className="px-4 py-3 text-slate-500">{sh.closedAt}</td>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredShifts.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
+                      Không tìm thấy ca bán phù hợp.{' '}
+                      <button type="button" onClick={resetAllFilters} className="font-semibold text-sky-700 underline">
+                        Xóa bộ lọc
+                      </button>
+                    </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  filteredShifts.map((sh, idx) => (
+                    <tr key={sh.id} className="hover:bg-slate-50">
+                      <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-sky-700">{sh.storeCode}</td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${SHIFT_SLOT_STYLE[sh.shiftSlot] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                          {sh.shiftName}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-medium text-slate-800">{sh.staffName}</td>
+                      <td className="num px-4 py-3 text-right font-bold text-slate-900">{sh.cups} ly</td>
+                      <td className="num px-4 py-3 text-right font-semibold text-emerald-700">{formatVnd(sh.revenueVnd)}</td>
+                      <td className="num px-4 py-3 text-slate-500">{sh.closedAt}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -262,31 +399,15 @@ export default function PosAndSupplyPage() {
             <span>
               Mọi đơn nhập nguyên liệu & thiết bị từ ECOF Holding áp dụng đúng <strong>Bảng giá công khai niêm yết (Mục 9 & 12)</strong>.
             </span>
-            <div className="inline-flex gap-1.5">
-              {[
-                ['ALL', `Tất cả (${inventory.length})`],
-                ['INGREDIENT', `Nguyên liệu & Bao bì (${inventory.filter((i) => i.category === 'INGREDIENT').length})`],
-                ['EQUIPMENT', `Thiết bị chuẩn hóa (${inventory.filter((i) => i.category === 'EQUIPMENT').length})`],
-              ].map(([catKey, catLabel]) => (
-                <button
-                  key={catKey}
-                  type="button"
-                  onClick={() => setSupplyCategory(catKey)}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
-                    supplyCategory === catKey ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {catLabel}
-                </button>
-              ))}
-            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
+                  <th className="w-10 px-3 py-3 text-center">#</th>
                   <th className="px-4 py-3">SKU</th>
                   <th className="px-4 py-3">Nguyên liệu / Bao bì</th>
+                  <th className="px-3 py-3">Phân loại</th>
                   <th className="px-4 py-3 text-right">Tồn kho</th>
                   <th className="px-4 py-3 text-right">Ngưỡng tối thiểu</th>
                   <th className="px-4 py-3">Giá Holding công khai</th>
@@ -297,34 +418,33 @@ export default function PosAndSupplyPage() {
               <tbody className="divide-y divide-slate-100">
                 {filteredInventory.length === 0 ? (
                   <tr>
-                    <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
+                    <td colSpan="9" className="px-4 py-8 text-center text-xs text-slate-500">
                       Không tìm thấy nguyên liệu/thiết bị khớp bộ lọc.{' '}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearch('');
-                          setSupplyCategory('ALL');
-                        }}
-                        className="font-semibold text-sky-700 underline"
-                      >
+                      <button type="button" onClick={resetAllFilters} className="font-semibold text-sky-700 underline">
                         Xóa bộ lọc
                       </button>
                     </td>
                   </tr>
                 ) : (
-                  filteredInventory.map((inv) => {
+                  filteredInventory.map((inv, idx) => {
                     const low = inv.stockQty <= inv.minAlertQty;
                     return (
                       <tr key={inv.id} className="hover:bg-slate-50">
+                        <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
                         <td className="px-4 py-3 font-mono font-bold text-slate-700">{inv.sku}</td>
                         <td className="px-4 py-3 font-semibold text-slate-900">{inv.name}</td>
-                        <td className="px-4 py-3 text-right font-bold">
+                        <td className="px-3 py-3">
+                          <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                            {INVENTORY_CAT_LABEL[inv.category] || inv.category}
+                          </span>
+                        </td>
+                        <td className="num px-4 py-3 text-right font-bold">
                           <span className={low ? 'text-rose-600' : 'text-emerald-700'}>
                             {inv.stockQty.toLocaleString('vi-VN')} {inv.unit}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right text-slate-500">{inv.minAlertQty.toLocaleString('vi-VN')} {inv.unit}</td>
-                        <td className="px-4 py-3 font-medium">{formatVnd(inv.packPriceVnd)} / {inv.packSize} {inv.unit}</td>
+                        <td className="num px-4 py-3 text-right text-slate-500">{inv.minAlertQty.toLocaleString('vi-VN')} {inv.unit}</td>
+                        <td className="num px-4 py-3 font-medium">{formatVnd(inv.packPriceVnd)} / {inv.packSize} {inv.unit}</td>
                         <td className="px-4 py-3">
                           <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">{inv.catalogVersion}</span>
                         </td>

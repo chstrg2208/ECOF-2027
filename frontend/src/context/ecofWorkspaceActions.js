@@ -1,9 +1,108 @@
+import { SHIFT_DEFINITIONS, buildDefaultShiftsToday } from '../data/ecofSeedData.js';
+
 export function nowTimestamp() {
   return new Date().toISOString().slice(0, 16).replace('T', ' ');
 }
 
 export function buildAuditHash() {
   return `SHA256:${Math.random().toString(16).slice(2, 8)}...`;
+}
+
+export function ensureStoreShifts(store) {
+  if (!store) return store;
+  if (store.shiftsToday && store.activeShiftKey) return store;
+  return { ...store, ...buildDefaultShiftsToday(store) };
+}
+
+export function closeStoreShiftSlot(prevState, storeCode, shiftKey, actorName) {
+  const rawStore = prevState.stores.find((s) => s.code === storeCode);
+  if (!rawStore) {
+    return { ok: false, message: 'Không tìm thấy cửa hàng để chốt ca.', nextState: prevState };
+  }
+  const store = ensureStoreShifts(rawStore);
+  const targetKey = shiftKey || store.activeShiftKey || 'AFTERNOON';
+  const slot = store.shiftsToday?.[targetKey];
+
+  if (!slot || slot.cups <= 0) {
+    return { ok: false, message: `${slot?.label || 'Ca hiện tại'} chưa có ly nào để chốt vào P&L.`, nextState: prevState };
+  }
+
+  const ts = nowTimestamp();
+  const nextShifts = {
+    ...store.shiftsToday,
+    [targetKey]: {
+      ...slot,
+      status: 'CLOSED',
+      closedAt: ts.slice(11),
+      closedBy: actorName,
+    },
+  };
+
+  const currentIdx = SHIFT_DEFINITIONS.findIndex((d) => d.key === targetKey);
+  const upcomingDef =
+    SHIFT_DEFINITIONS.slice(currentIdx + 1).find((d) => nextShifts[d.key]?.status !== 'CLOSED') ||
+    SHIFT_DEFINITIONS.find((d) => d.key !== targetKey && nextShifts[d.key]?.status !== 'CLOSED');
+
+  let nextActiveKey = targetKey;
+  if (upcomingDef) {
+    nextActiveKey = upcomingDef.key;
+    nextShifts[nextActiveKey] = {
+      ...nextShifts[nextActiveKey],
+      status: 'OPEN',
+    };
+  }
+
+  const nextActiveSlot = upcomingDef ? nextShifts[nextActiveKey] : { cups: 0, revenueVnd: 0, cogsVnd: 0 };
+  const shiftRev = slot.revenueVnd;
+  const shiftCups = slot.cups;
+
+  const nextState = {
+    ...prevState,
+    stores: prevState.stores.map((s) => {
+      if (s.code !== storeCode) return s;
+      return {
+        ...store,
+        accumulatedCups: store.accumulatedCups + shiftCups,
+        accumulatedRevenueVnd: store.accumulatedRevenueVnd + shiftRev,
+        activeShiftKey: nextActiveKey,
+        shiftsToday: nextShifts,
+        openShiftCups: nextActiveSlot.cups || 0,
+        openShiftRevenueVnd: nextActiveSlot.revenueVnd || 0,
+        openShiftCogsVnd: nextActiveSlot.cogsVnd || 0,
+      };
+    }),
+    shiftLogs: [
+      {
+        id: `sh-${Date.now()}`,
+        storeCode,
+        shiftSlot: targetKey,
+        shiftName: `${slot.label} (${slot.timeRange})`,
+        staffName: actorName,
+        cups: shiftCups,
+        revenueVnd: shiftRev,
+        status: 'CLOSED',
+        closedAt: ts,
+      },
+      ...(prevState.shiftLogs || []),
+    ],
+    auditLogs: [
+      {
+        id: `aud-${Date.now()}`,
+        timestamp: ts,
+        actor: actorName,
+        action: `Chốt ${slot.label} POS ${storeCode}: +${shiftCups} ly (${shiftRev.toLocaleString('vi-VN')} đ) vào P&L tháng`,
+        evidenceRef: `SHIFT-${targetKey}-${storeCode}`,
+        hash: buildAuditHash(),
+      },
+      ...(prevState.auditLogs || []),
+    ],
+  };
+
+  return {
+    ok: true,
+    message: `Đã chốt ${slot.label} (${shiftCups} ly · ${shiftRev.toLocaleString('vi-VN')} đ) vào P&L ${storeCode}.`,
+    nextState,
+  };
 }
 
 export function buildNewStoreAndCapTable(input) {
@@ -15,7 +114,7 @@ export function buildNewStoreAndCapTable(input) {
   const cfg = formatDefaults[input.storeFormat] || formatDefaults.M1_CART;
   const capital = Number(input.investedCapitalVnd) || cfg.cap;
   const code = input.code.trim().toUpperCase();
-  const store = {
+  const baseStore = {
     id: `store-${Date.now()}`,
     code,
     name: input.name.trim(),
@@ -34,6 +133,10 @@ export function buildNewStoreAndCapTable(input) {
     openShiftCups: 0,
     openShiftRevenueVnd: 0,
     openShiftCogsVnd: 0,
+  };
+  const store = {
+    ...baseStore,
+    ...buildDefaultShiftsToday(baseStore),
   };
 
   const accounts =

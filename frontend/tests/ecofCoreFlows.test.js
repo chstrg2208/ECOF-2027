@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculatePnlFallback } from '../src/services/ecofApi.js';
-import { applyApprovedEquityEffects, buildNewStoreAndCapTable } from '../src/context/ecofWorkspaceActions.js';
+import {
+  applyApprovedEquityEffects,
+  buildNewStoreAndCapTable,
+  closeStoreShiftSlot,
+} from '../src/context/ecofWorkspaceActions.js';
 
 const M1_BASE = {
   cupsPerDay: 100,
@@ -145,4 +149,43 @@ test('LEGAL_STAGE_UPGRADE transitions PILOT to CO_OWNED_ENTITY with 60/20/15/5 C
   assert.equal(next.nextStores[0].legalStage, 'CO_OWNED_ENTITY');
   assert.equal(next.nextCapTables['M2-HCM-002'].length, 4);
   assert.equal(sumVested(next.nextCapTables['M2-HCM-002']), 100);
+});
+
+test('closeStoreShiftSlot closes AFTERNOON shift, advances to EVENING, and rejects empty shifts', () => {
+  const { store } = buildNewStoreAndCapTable({
+    code: 'M1-HCM-099',
+    name: 'Xe Test 3 Ca',
+    district: 'Q1',
+    storeFormat: 'M1_CART',
+    legalStage: 'CO_OWNED_ENTITY',
+    managerName: 'Nam',
+  });
+  store.shiftsToday.AFTERNOON = {
+    ...store.shiftsToday.AFTERNOON,
+    status: 'OPEN',
+    cups: 40,
+    revenueVnd: 880000,
+    cogsVnd: 308000,
+  };
+  store.activeShiftKey = 'AFTERNOON';
+  store.openShiftCups = 40;
+  store.openShiftRevenueVnd = 880000;
+
+  const initialAccCups = store.accumulatedCups;
+  const closed = closeStoreShiftSlot(
+    { stores: [store], shiftLogs: [], auditLogs: [] },
+    'M1-HCM-099',
+    'AFTERNOON',
+    'Trần Nhật Minh',
+  );
+  assert.equal(closed.ok, true);
+  assert.equal(closed.nextState.stores[0].shiftsToday.AFTERNOON.status, 'CLOSED');
+  assert.equal(closed.nextState.stores[0].shiftsToday.EVENING.status, 'OPEN');
+  assert.equal(closed.nextState.stores[0].activeShiftKey, 'EVENING');
+  assert.equal(closed.nextState.stores[0].accumulatedCups, initialAccCups + 40);
+  assert.equal(closed.nextState.shiftLogs.length, 1);
+  assert.equal(closed.nextState.shiftLogs[0].shiftSlot, 'AFTERNOON');
+
+  const emptyEvening = closeStoreShiftSlot(closed.nextState, 'M1-HCM-099', 'EVENING', 'Trần Nhật Minh');
+  assert.equal(emptyEvening.ok, false);
 });

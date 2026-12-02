@@ -22,6 +22,9 @@ const DEFAULT_PARAMS = {
   unallocatedPoolPct: 5,
 };
 
+const FORMAT_LABELS = { M1_CART: 'M1 Xe Cà Phê', M2_KIOSK: 'M2 Micro Kiosk', M3_STORE: 'M3 Community Store' };
+const LEGAL_LABELS = { CO_OWNED_ENTITY: 'Pháp nhân đồng sở hữu', PROFIT_SHARING_PILOT: 'Thí điểm chia lợi nhuận' };
+
 export default function PnlWaterfallPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
   const { stores, submitApprovalProposal } = useEcofWorkspace();
@@ -29,6 +32,10 @@ export default function PnlWaterfallPage() {
   const activeStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
   const [view, setView] = useState('simulator');
   const [search, setSearch] = useState('');
+  const [formatFilter, setFormatFilter] = useState('ALL');
+  const [legalFilter, setLegalFilter] = useState('ALL');
+  const [breakEvenFilter, setBreakEvenFilter] = useState('ALL');
+  const [managerFilter, setManagerFilter] = useState('ALL');
   const [params, setParams] = useState(DEFAULT_PARAMS);
   const [result, setResult] = useState(() => calculatePnlFallback(DEFAULT_PARAMS));
   const [apiSource, setApiSource] = useState('offline-calc');
@@ -79,7 +86,27 @@ export default function PnlWaterfallPage() {
     setToast(res);
   };
 
-  const filteredStores = stores.filter((s) => !search.trim() || `${s.code} ${s.name} ${s.managerName}`.toLowerCase().includes(search.toLowerCase()));
+  const uniqueManagers = [...new Set(stores.map((s) => s.managerName))];
+
+  const resetPortfolioFilters = () => {
+    setSearch('');
+    setFormatFilter('ALL');
+    setLegalFilter('ALL');
+    setBreakEvenFilter('ALL');
+    setManagerFilter('ALL');
+  };
+
+  const filteredStores = stores.filter((s) => {
+    const q = search.trim().toLowerCase();
+    const matchSearch = !q || `${s.code} ${s.name} ${s.managerName}`.toLowerCase().includes(q);
+    if (!matchSearch) return false;
+    if (formatFilter !== 'ALL' && s.storeFormat !== formatFilter) return false;
+    if (legalFilter !== 'ALL' && s.legalStage !== legalFilter) return false;
+    if (breakEvenFilter === 'ABOVE' && s.avgCupsPerDay < 62) return false;
+    if (breakEvenFilter === 'BELOW' && s.avgCupsPerDay >= 62) return false;
+    if (managerFilter !== 'ALL' && s.managerName !== managerFilter) return false;
+    return true;
+  });
 
   return (
     <div className="space-y-5">
@@ -125,7 +152,57 @@ export default function PnlWaterfallPage() {
         onSelectView={setView}
         searchValue={view === 'portfolio' ? search : null}
         onSearchChange={view === 'portfolio' ? setSearch : null}
-        searchPlaceholder="Tìm cửa hàng trong bảng P&L toàn chuỗi..."
+        searchPlaceholder="Tìm cửa hàng trong bảng P&L..."
+        filters={
+          view === 'portfolio'
+            ? [
+                {
+                  key: 'format',
+                  label: 'Loại hình',
+                  value: formatFilter,
+                  onChange: setFormatFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    { value: 'M1_CART', label: 'M1 Xe Cà Phê' },
+                    { value: 'M2_KIOSK', label: 'M2 Micro Kiosk' },
+                    { value: 'M3_STORE', label: 'M3 Community Store' },
+                  ],
+                },
+                {
+                  key: 'legal',
+                  label: 'Pháp lý',
+                  value: legalFilter,
+                  onChange: setLegalFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    { value: 'CO_OWNED_ENTITY', label: 'Đồng sở hữu' },
+                    { value: 'PROFIT_SHARING_PILOT', label: 'Thí điểm P&L' },
+                  ],
+                },
+                {
+                  key: 'breakEven',
+                  label: 'Hòa vốn',
+                  value: breakEvenFilter,
+                  onChange: setBreakEvenFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    { value: 'ABOVE', label: 'Vượt chuẩn (>=62 ly)' },
+                    { value: 'BELOW', label: 'Dưới 62 ly (Bảo vệ lương)' },
+                  ],
+                },
+                {
+                  key: 'manager',
+                  label: 'Quản lý',
+                  value: managerFilter,
+                  onChange: setManagerFilter,
+                  options: [{ value: 'ALL', label: 'Tất cả' }, ...uniqueManagers.map((m) => ({ value: m, label: m }))],
+                },
+              ]
+            : []
+        }
+        onResetFilters={view === 'portfolio' ? resetPortfolioFilters : undefined}
+        resultCount={view === 'portfolio' ? filteredStores.length : undefined}
+        totalCount={view === 'portfolio' ? stores.length : undefined}
       />
 
       {toast && (
@@ -256,51 +333,61 @@ export default function PnlWaterfallPage() {
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Cửa hàng</th>
-                <th className="px-4 py-3 text-right">Ly/ngày</th>
-                <th className="px-4 py-3 text-right">Doanh thu lũy kế</th>
-                <th className="px-4 py-3 text-right">Lương cứng</th>
-                <th className="px-4 py-3 text-right">Quỹ dự phòng</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredStores.length === 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
-                  <td colSpan="6" className="px-4 py-8 text-center text-xs text-slate-500">
-                    Không tìm thấy cửa hàng khớp từ khóa.{' '}
-                    <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
-                      Xóa bộ lọc
-                    </button>
-                  </td>
+                  <th className="w-10 px-3 py-3 text-center">#</th>
+                  <th className="px-4 py-3">Cửa hàng</th>
+                  <th className="px-3 py-3">Loại hình / Pháp lý</th>
+                  <th className="px-4 py-3 text-right">Ly/ngày</th>
+                  <th className="px-4 py-3 text-right">Doanh thu lũy kế</th>
+                  <th className="px-4 py-3 text-right">Lương cứng</th>
+                  <th className="px-4 py-3 text-right">Quỹ dự phòng</th>
+                  <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
-              ) : (
-                filteredStores.map((s) => (
-                  <tr key={s.code} className="hover:bg-slate-50">
-                    <td className="px-4 py-3">
-                      <span className="font-mono font-bold text-sky-700">{s.code}</span> · <strong className="text-slate-900">{s.name}</strong>
-                    </td>
-                    <td className={`px-4 py-3 text-right font-bold ${s.avgCupsPerDay < 62 ? 'text-rose-600' : 'text-slate-800'}`}>{s.avgCupsPerDay}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{formatVnd(s.accumulatedRevenueVnd)}</td>
-                    <td className="px-4 py-3 text-right text-emerald-700">{formatVnd(s.laborCostVnd)}</td>
-                    <td className="px-4 py-3 text-right">{formatVnd(s.reserveFundBalanceVnd)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => loadStoreToPnl(s)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50"
-                      >
-                        Nạp chốt sổ
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredStores.length === 0 ? (
+                  <tr>
+                    <td colSpan="8" className="px-4 py-8 text-center text-xs text-slate-500">
+                      Không tìm thấy cửa hàng khớp bộ lọc.{' '}
+                      <button type="button" onClick={resetPortfolioFilters} className="font-semibold text-sky-700 underline">
+                        Xóa bộ lọc
                       </button>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  filteredStores.map((s, idx) => (
+                    <tr key={s.code} className="hover:bg-slate-50">
+                      <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                      <td className="px-4 py-3">
+                        <span className="font-mono font-bold text-sky-700">{s.code}</span> · <strong className="text-slate-900">{s.name}</strong>
+                        <div className="text-[11px] text-slate-400">Quản lý: {s.managerName}</div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="font-medium text-slate-700">{FORMAT_LABELS[s.storeFormat]}</div>
+                        <div className="text-[11px] text-slate-400">{LEGAL_LABELS[s.legalStage] || s.legalStage}</div>
+                      </td>
+                      <td className={`num px-4 py-3 text-right font-bold ${s.avgCupsPerDay < 62 ? 'text-rose-600' : 'text-slate-800'}`}>{s.avgCupsPerDay} ly</td>
+                      <td className="num px-4 py-3 text-right font-semibold">{formatVnd(s.accumulatedRevenueVnd)}</td>
+                      <td className="num px-4 py-3 text-right text-emerald-700">{formatVnd(s.laborCostVnd)}</td>
+                      <td className="num px-4 py-3 text-right">{formatVnd(s.reserveFundBalanceVnd)}</td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => loadStoreToPnl(s)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50"
+                        >
+                          Nạp chốt sổ
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

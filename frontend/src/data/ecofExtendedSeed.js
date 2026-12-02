@@ -86,7 +86,13 @@ export const INITIAL_AUDIT_LOGS = [
 ];
 
 export const INITIAL_SHIFT_LOGS = [
-  { id: 'sh-01', storeCode: 'M1-HCM-001', shiftName: 'Ca Sáng 30/11', staffName: 'Trần Nhật Minh', cups: 68, revenueVnd: 1496000, status: 'CLOSED', closedAt: '2026-11-30 11:30' },
-  { id: 'sh-02', storeCode: 'M1-HCM-004', shiftName: 'Ca Sáng 30/11', staffName: 'Lê Ngọc Lan', cups: 74, revenueVnd: 1628000, status: 'CLOSED', closedAt: '2026-11-30 11:35' },
-  { id: 'sh-03', storeCode: 'M2-HCM-002', shiftName: 'Ca Sáng 30/11', staffName: 'Nguyễn Hoàng Nam', cups: 82, revenueVnd: 1968000, status: 'CLOSED', closedAt: '2026-11-30 11:40' },
+  { id: 'sh-01', storeCode: 'M1-HCM-001', shiftSlot: 'MORNING', shiftName: 'Ca Sáng (06:30–11:30)', staffName: 'Trần Nhật Minh', cups: 48, revenueVnd: 1056000, status: 'CLOSED', closedAt: '2026-11-30 11:32' },
+  { id: 'sh-02', storeCode: 'M1-HCM-001', shiftSlot: 'AFTERNOON', shiftName: 'Ca Chiều (11:30–17:00)', staffName: 'Nguyễn Hoàng Nam', cups: 39, revenueVnd: 858000, status: 'CLOSED', closedAt: '2026-11-29 17:05' },
+  { id: 'sh-03', storeCode: 'M1-HCM-001', shiftSlot: 'EVENING', shiftName: 'Ca Tối (17:00–22:00)', staffName: 'Trần Nhật Minh', cups: 29, revenueVnd: 667000, status: 'CLOSED', closedAt: '2026-11-29 22:08' },
+  { id: 'sh-04', storeCode: 'M1-HCM-004', shiftSlot: 'MORNING', shiftName: 'Ca Sáng (06:30–11:30)', staffName: 'Lê Ngọc Lan', cups: 54, revenueVnd: 1188000, status: 'CLOSED', closedAt: '2026-11-30 11:35' },
+  { id: 'sh-05', storeCode: 'M1-HCM-004', shiftSlot: 'AFTERNOON', shiftName: 'Ca Chiều (11:30–17:00)', staffName: 'Võ Thị Thu Hà', cups: 44, revenueVnd: 968000, status: 'CLOSED', closedAt: '2026-11-29 17:10' },
+  { id: 'sh-06', storeCode: 'M2-HCM-002', shiftSlot: 'MORNING', shiftName: 'Ca Sáng (06:30–11:30)', staffName: 'Nguyễn Hoàng Nam', cups: 62, revenueVnd: 1488000, status: 'CLOSED', closedAt: '2026-11-30 11:40' },
+  { id: 'sh-07', storeCode: 'M2-HCM-002', shiftSlot: 'EVENING', shiftName: 'Ca Tối (17:00–22:00)', staffName: 'Phan Khánh Linh', cups: 46, revenueVnd: 1104000, status: 'CLOSED', closedAt: '2026-11-29 22:15' },
+  { id: 'sh-08', storeCode: 'M3-HCM-003', shiftSlot: 'AFTERNOON', shiftName: 'Ca Chiều (11:30–17:00)', staffName: 'Đặng Minh Triết', cups: 78, revenueVnd: 2652000, status: 'CLOSED', closedAt: '2026-11-29 17:12' },
+  { id: 'sh-09', storeCode: 'M3-HCM-003', shiftSlot: 'EVENING', shiftName: 'Ca Tối (17:00–22:00)', staffName: 'Đặng Minh Triết', cups: 52, revenueVnd: 1768000, status: 'CLOSED', closedAt: '2026-11-29 22:05' },
 ];

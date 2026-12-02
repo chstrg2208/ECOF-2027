@@ -15,12 +15,41 @@ const CELL_COLUMNS = [
   { key: 'COMPLETED', label: 'ĐẠT CHUẨN & MỞ THƯỞNG' },
 ];
 
+const STAGE_LABELS = {
+  MOTHER_STORE_CHECK: 'Kiểm tra cửa hàng mẹ',
+  SITE_UNDERWRITING: 'Thẩm định điểm mở mới',
+  POST_SPLIT_KPI_TRACKING: 'Theo dõi vận hành 2 xe',
+  COMPLETED: 'Đạt chuẩn & Mở thưởng',
+};
+
+const FORMAT_LABELS = {
+  M1_CART: 'M1 Xe Cà Phê',
+  M2_KIOSK: 'M2 Micro Kiosk',
+  M3_STORE: 'M3 Community Store',
+};
+
+const TIER_LABELS = {
+  ASSOCIATE: 'Associate (Học việc)',
+  CERTIFIED_BARISTA: 'Certified Barista',
+  BARISTA_PARTNER: 'Barista Partner',
+  STORE_MANAGING_PARTNER: 'Managing Partner',
+  FRANCHISE_PARTNER: 'Franchise Partner',
+  AREA_DEVELOPMENT_PARTNER: 'Area Dev Partner',
+};
+
 export default function AcademyAndCellPage() {
   const { activeProfile } = useRoleDemo();
   const { stores, staffAcademy, cellReplications, toggleCompetencySignOff, promoteStaffTier, advanceCellStage, submitAcademyQuizScore, createCellReplicationProposal } = useEcofWorkspace();
 
   const [view, setView] = useState('cell-kanban');
   const [search, setSearch] = useState('');
+  const [cellFormatFilter, setCellFormatFilter] = useState('ALL');
+  const [cellStageFilter, setCellStageFilter] = useState('ALL');
+  const [cellBonusFilter, setCellBonusFilter] = useState('ALL');
+  const [staffStoreFilter, setStaffStoreFilter] = useState('ALL');
+  const [staffTierFilter, setStaffTierFilter] = useState('ALL');
+  const [staffScoreFilter, setStaffScoreFilter] = useState('ALL');
+  const [staffWalletFilter, setStaffWalletFilter] = useState('ALL');
   const [collapsedCols, setCollapsedCols] = useState({});
   const [selectedStaffId, setSelectedStaffId] = useState(staffAcademy[0]?.id || 'staff-01');
   const [drawerCard, setDrawerCard] = useState(null);
@@ -28,17 +57,46 @@ export default function AcademyAndCellPage() {
   const [toast, setToast] = useState(null);
 
   const q = search.trim().toLowerCase();
-  const filteredCells = cellReplications.filter(
-    (c) => !q || `${c.code} ${c.title} ${c.mentorName} ${c.successorName}`.toLowerCase().includes(q),
-  );
-  const filteredStaff = staffAcademy.filter(
-    (s) => !q || `${s.fullName} ${s.storeCode} ${s.tierCode}`.toLowerCase().includes(q),
-  );
+  const filteredCells = cellReplications.filter((c) => {
+    const matchSearch = !q || `${c.code} ${c.title} ${c.mentorName} ${c.successorName}`.toLowerCase().includes(q);
+    if (!matchSearch) return false;
+    if (cellFormatFilter !== 'ALL' && c.storeFormat !== cellFormatFilter) return false;
+    if (cellStageFilter !== 'ALL' && c.stage !== cellStageFilter) return false;
+    if (cellBonusFilter === 'UNLOCKED' && !c.mentorBonusUnlocked) return false;
+    if (cellBonusFilter === 'LOCKED' && c.mentorBonusUnlocked) return false;
+    return true;
+  });
+
+  const staffStoreCodes = [...new Set(staffAcademy.map((s) => s.storeCode))];
+  const filteredStaff = staffAcademy.filter((s) => {
+    const matchSearch = !q || `${s.fullName} ${s.storeCode} ${s.tierCode}`.toLowerCase().includes(q);
+    if (!matchSearch) return false;
+    const score = s.signedOff.filter(Boolean).length;
+    if (staffStoreFilter !== 'ALL' && s.storeCode !== staffStoreFilter) return false;
+    if (staffTierFilter !== 'ALL' && s.tierCode !== staffTierFilter) return false;
+    if (staffScoreFilter === 'HIGH' && score < 6) return false;
+    if (staffScoreFilter === 'LOW' && score >= 6) return false;
+    if (staffWalletFilter === 'OPEN' && !s.equityWalletOpen) return false;
+    if (staffWalletFilter === 'CLOSED' && s.equityWalletOpen) return false;
+    return true;
+  });
+
+  const resetFilters = () => {
+    setSearch('');
+    setCellFormatFilter('ALL');
+    setCellStageFilter('ALL');
+    setCellBonusFilter('ALL');
+    setStaffStoreFilter('ALL');
+    setStaffTierFilter('ALL');
+    setStaffScoreFilter('ALL');
+    setStaffWalletFilter('ALL');
+  };
 
   const selectedStaff = staffAcademy.find((s) => s.id === selectedStaffId) || staffAcademy[0];
   const selectedScore = selectedStaff.signedOff.filter(Boolean).length;
 
   const toggleCol = (key) => setCollapsedCols((prev) => ({ ...prev, [key]: !prev[key] }));
+  const isCellView = view === 'cell-kanban' || view === 'cell-list';
 
   return (
     <div className="space-y-5">
@@ -50,31 +108,13 @@ export default function AcademyAndCellPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setModalMode('cell')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1628] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-          >
-            <GitBranch className="h-3.5 w-3.5" /> + Đề Xuất Tách Xe Mới
-          </button>
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-            <button
-              type="button"
-              onClick={() => setView('cell-kanban')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${view === 'cell-kanban' ? 'bg-sky-50 text-sky-700' : 'text-slate-600'}`}
-            >
-              <Columns3 className="h-3.5 w-3.5" /> Kanban Nhân Bản
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('cell-list')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${view === 'cell-list' ? 'bg-sky-50 text-sky-700' : 'text-slate-600'}`}
-            >
-              <List className="h-3.5 w-3.5" /> List Nhân Bản
-            </button>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => setModalMode('cell')}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A1628] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+        >
+          <GitBranch className="h-3.5 w-3.5" /> + Đề Xuất Tách Xe Mới
+        </button>
       </div>
 
       <SavedViewTabs
@@ -85,8 +125,100 @@ export default function AcademyAndCellPage() {
         ]}
         activeView={view === 'cell-list' ? 'cell-kanban' : view}
         onSelectView={setView}
-        searchValue={search}
-        onSearchChange={setSearch}
+        viewModes={
+          isCellView
+            ? [
+                { key: 'cell-list', label: 'List', icon: List },
+                { key: 'cell-kanban', label: 'Kanban', icon: Columns3 },
+              ]
+            : undefined
+        }
+        viewMode={view}
+        onViewModeChange={setView}
+        filters={
+          isCellView
+            ? [
+                {
+                  key: 'cellFormat',
+                  label: 'Mô hình',
+                  value: cellFormatFilter,
+                  onChange: setCellFormatFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    ...Object.entries(FORMAT_LABELS).map(([k, v]) => ({ value: k, label: v })),
+                  ],
+                },
+                {
+                  key: 'cellStage',
+                  label: 'Giai đoạn',
+                  value: cellStageFilter,
+                  onChange: setCellStageFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    ...CELL_COLUMNS.map((c) => ({ value: c.key, label: STAGE_LABELS[c.key] })),
+                  ],
+                },
+                {
+                  key: 'cellBonus',
+                  label: 'Thưởng đào tạo',
+                  value: cellBonusFilter,
+                  onChange: setCellBonusFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    { value: 'UNLOCKED', label: 'Đã mở thưởng' },
+                    { value: 'LOCKED', label: 'Đang khóa' },
+                  ],
+                },
+              ]
+            : view === 'academy-matrix'
+              ? [
+                  {
+                    key: 'staffStore',
+                    label: 'Cửa hàng',
+                    value: staffStoreFilter,
+                    onChange: setStaffStoreFilter,
+                    options: [{ value: 'ALL', label: 'Tất cả' }, ...staffStoreCodes.map((c) => ({ value: c, label: c }))],
+                  },
+                  {
+                    key: 'staffTier',
+                    label: 'Cấp bậc',
+                    value: staffTierFilter,
+                    onChange: setStaffTierFilter,
+                    options: [
+                      { value: 'ALL', label: 'Tất cả' },
+                      ...CAREER_LEVELS.map((l) => ({ value: l.code, label: l.title })),
+                    ],
+                  },
+                  {
+                    key: 'staffScore',
+                    label: 'Chứng chỉ',
+                    value: staffScoreFilter,
+                    onChange: setStaffScoreFilter,
+                    options: [
+                      { value: 'ALL', label: 'Tất cả' },
+                      { value: 'HIGH', label: 'Đạt >= 6/8' },
+                      { value: 'LOW', label: 'Dưới 6/8' },
+                    ],
+                  },
+                  {
+                    key: 'staffWallet',
+                    label: 'Ví cổ phần',
+                    value: staffWalletFilter,
+                    onChange: setStaffWalletFilter,
+                    options: [
+                      { value: 'ALL', label: 'Tất cả' },
+                      { value: 'OPEN', label: 'Đã mở ví' },
+                      { value: 'CLOSED', label: 'Chưa mở ví' },
+                    ],
+                  },
+                ]
+              : []
+        }
+        onResetFilters={resetFilters}
+        resultCount={isCellView ? filteredCells.length : view === 'academy-matrix' ? filteredStaff.length : undefined}
+        totalCount={isCellView ? cellReplications.length : view === 'academy-matrix' ? staffAcademy.length : undefined}
+        searchValue={view === 'competency-eval' ? null : search}
+        onSearchChange={view === 'competency-eval' ? null : setSearch}
         searchPlaceholder="Tìm hồ sơ nhân bản, mentor, nhân sự..."
       />
 
@@ -177,83 +309,101 @@ export default function AcademyAndCellPage() {
 
       {view === 'cell-list' && (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Mã</th>
-                <th className="px-4 py-3">Điểm Mở Mới</th>
-                <th className="px-4 py-3">Mentor</th>
-                <th className="px-4 py-3">Kế Nhiệm</th>
-                <th className="px-4 py-3 text-right">Vốn</th>
-                <th className="px-4 py-3">Giai Đoạn</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredCells.length === 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
-                  <td colSpan="6" className="px-4 py-8 text-center text-xs text-slate-500">
-                    Không có hồ sơ nhân bản khớp từ khóa.{' '}
-                    <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
-                      Xóa bộ lọc
-                    </button>
-                  </td>
+                  <th className="w-10 px-3 py-3 text-center">#</th>
+                  <th className="px-4 py-3">Mã</th>
+                  <th className="px-4 py-3">Điểm Mở Mới</th>
+                  <th className="px-4 py-3">Mentor</th>
+                  <th className="px-4 py-3">Kế Nhiệm</th>
+                  <th className="px-4 py-3 text-right">Vốn</th>
+                  <th className="px-4 py-3">Giai Đoạn</th>
                 </tr>
-              ) : (
-                filteredCells.map((c) => (
-                  <tr key={c.id} onClick={() => setDrawerCard(c)} className="cursor-pointer hover:bg-sky-50/40">
-                    <td className="px-4 py-3 font-mono font-bold text-sky-700">{c.code}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">{c.title}</td>
-                    <td className="px-4 py-3">{c.mentorName}</td>
-                    <td className="px-4 py-3">{c.successorName}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{formatVnd(c.capitalVnd)}</td>
-                    <td className="px-4 py-3 font-medium text-slate-700">{c.stage}</td>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredCells.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
+                      Không có hồ sơ nhân bản khớp bộ lọc.{' '}
+                      <button type="button" onClick={resetFilters} className="font-semibold text-sky-700 underline">
+                        Xóa bộ lọc
+                      </button>
+                    </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  filteredCells.map((c, idx) => (
+                    <tr key={c.id} onClick={() => setDrawerCard(c)} className="cursor-pointer hover:bg-sky-50/40">
+                      <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-sky-700">{c.code}</td>
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-slate-900">{c.title}</div>
+                        <div className="text-[11px] text-slate-400">{FORMAT_LABELS[c.storeFormat] || c.storeFormat}</div>
+                      </td>
+                      <td className="px-4 py-3">{c.mentorName}</td>
+                      <td className="px-4 py-3">{c.successorName}</td>
+                      <td className="num px-4 py-3 text-right font-semibold">{formatVnd(c.capitalVnd)}</td>
+                      <td className="px-4 py-3">
+                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                          {STAGE_LABELS[c.stage] || c.stage}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {view === 'academy-matrix' && (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Nhân sự</th>
-                <th className="px-4 py-3">Cửa hàng</th>
-                <th className="px-4 py-3">Cấp bậc hiện tại</th>
-                <th className="px-4 py-3">Chứng chỉ 8 năng lực</th>
-                <th className="px-4 py-3 text-right">Lương cứng</th>
-                <th className="px-4 py-3 text-right">Cổ phần</th>
-                <th className="px-4 py-3 text-right">Chấm điểm</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredStaff.length === 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
-                  <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
-                    Không tìm thấy nhân sự khớp từ khóa.{' '}
-                    <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
-                      Xóa bộ lọc
-                    </button>
-                  </td>
+                  <th className="w-10 px-3 py-3 text-center">#</th>
+                  <th className="px-4 py-3">Nhân sự</th>
+                  <th className="px-4 py-3">Cửa hàng</th>
+                  <th className="px-4 py-3">Cấp bậc hiện tại</th>
+                  <th className="px-4 py-3">Chứng chỉ 8 năng lực</th>
+                  <th className="px-4 py-3 text-right">Lương cứng</th>
+                  <th className="px-4 py-3 text-right">Cổ phần</th>
+                  <th className="px-4 py-3 text-right">Chấm điểm</th>
                 </tr>
-              ) : (
-                filteredStaff.map((st) => {
-                  const count = st.signedOff.filter(Boolean).length;
-                  return (
-                    <tr key={st.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 font-semibold text-slate-900">
-                        <div>{st.fullName}</div>
-                        {st.quizScore !== undefined && (
-                          <span className="mt-0.5 inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                            Lý thuyết: {st.quizScore}/{st.quizTotal || 5}
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredStaff.length === 0 ? (
+                  <tr>
+                    <td colSpan="8" className="px-4 py-8 text-center text-xs text-slate-500">
+                      Không tìm thấy nhân sự khớp bộ lọc.{' '}
+                      <button type="button" onClick={resetFilters} className="font-semibold text-sky-700 underline">
+                        Xóa bộ lọc
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredStaff.map((st, idx) => {
+                    const count = st.signedOff.filter(Boolean).length;
+                    return (
+                      <tr key={st.id} className="hover:bg-slate-50">
+                        <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">
+                          <div>{st.fullName}</div>
+                          {st.quizScore !== undefined && (
+                            <span className="mt-0.5 inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                              Lý thuyết: {st.quizScore}/{st.quizTotal || 5}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-sky-700">{st.storeCode}</td>
+                        <td className="px-4 py-3">
+                          <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-800">
+                            {TIER_LABELS[st.tierCode] || st.tierCode}
                           </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-sky-700">{st.storeCode}</td>
-                      <td className="px-4 py-3"><span className="rounded bg-slate-100 px-2 py-0.5 font-semibold">{st.tierCode}</span></td>
+                        </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1">
                           {st.signedOff.map((ok, i) => (
@@ -282,6 +432,7 @@ export default function AcademyAndCellPage() {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

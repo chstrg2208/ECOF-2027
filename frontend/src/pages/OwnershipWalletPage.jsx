@@ -16,12 +16,42 @@ const HOLDER_BAR_COLORS = {
   UNALLOCATED_TALENT_POOL: 'bg-amber-500',
 };
 
+const HOLDER_TYPE_LABELS = {
+  HOLDING_COMPANY: 'Công ty mẹ (Holding)',
+  MANAGING_PARTNER: 'Đối tác quản lý (MP)',
+  STORE_EMPLOYEE: 'Nhân sự cửa hàng',
+  UNALLOCATED_TALENT_POOL: 'Quỹ nhân tài kế cận',
+};
+
+const HOLDER_BADGE_COLORS = {
+  HOLDING_COMPANY: 'bg-slate-100 text-slate-800 border-slate-200',
+  MANAGING_PARTNER: 'bg-sky-50 text-sky-800 border-sky-200',
+  STORE_EMPLOYEE: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  UNALLOCATED_TALENT_POOL: 'bg-amber-50 text-amber-800 border-amber-200',
+};
+
+const MECHANISM_LABELS = {
+  DIRECT_INVESTMENT: 'Mua vốn trực tiếp',
+  PROFIT_REINVESTMENT: 'Tái đầu tư lợi nhuận',
+  MATCHING_CONTRIBUTION: 'Đối ứng công ty',
+  SWEAT_EQUITY: 'Thưởng đóng góp',
+  VESTING_UNLOCK: 'Giải tỏa Vesting',
+  CAPITAL_CALL: 'Góp vốn bổ sung',
+  GOOD_LEAVER_BUYBACK: 'Mua lại Good Leaver',
+  LEGAL_ENTITY_CONVERSION: 'Chuyển đổi pháp nhân',
+};
+
 export default function OwnershipWalletPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
   const { stores, capTables, ledgerEntries, submitApprovalProposal, exportStoreAuditBundle } = useEcofWorkspace();
 
   const [view, setView] = useState('captable');
   const [search, setSearch] = useState('');
+  const [holderGroupFilter, setHolderGroupFilter] = useState('ALL');
+  const [vestingFilter, setVestingFilter] = useState('ALL');
+  const [ledgerStoreFilter, setLedgerStoreFilter] = useState('ALL');
+  const [ledgerMechFilter, setLedgerMechFilter] = useState('ALL');
+  const [ledgerSignFilter, setLedgerSignFilter] = useState('ALL');
   const [mechanism, setMechanism] = useState('DIRECT_INVESTMENT');
   const [pctAmount, setPctAmount] = useState(1);
   const [withMatching, setWithMatching] = useState(false);
@@ -36,9 +66,36 @@ export default function OwnershipWalletPage() {
   const isAssociate = activeProfile.key === 'ASSOCIATE';
 
   const q = search.trim().toLowerCase();
-  const filteredLedger = ledgerEntries.filter(
-    (e) => !q || `${e.storeCode} ${e.mechanism} ${e.actor} ${e.evidenceRef}`.toLowerCase().includes(q),
-  );
+  const filteredAccounts = accounts.filter((acc) => {
+    const matchSearch =
+      !q || `${acc.holderLabel} ${HOLDER_TYPE_LABELS[acc.holderType] || acc.holderType}`.toLowerCase().includes(q);
+    if (!matchSearch) return false;
+    if (holderGroupFilter !== 'ALL' && acc.holderType !== holderGroupFilter) return false;
+    if (vestingFilter === 'FULL' && acc.unvestedPercentage > 0) return false;
+    if (vestingFilter === 'UNVESTED' && acc.unvestedPercentage <= 0) return false;
+    return true;
+  });
+
+  const ledgerStores = [...new Set(ledgerEntries.map((l) => l.storeCode))];
+  const ledgerMechs = [...new Set(ledgerEntries.map((l) => l.mechanism))];
+  const filteredLedger = ledgerEntries.filter((e) => {
+    const matchSearch = !q || `${e.storeCode} ${e.mechanism} ${e.actor} ${e.evidenceRef}`.toLowerCase().includes(q);
+    if (!matchSearch) return false;
+    if (ledgerStoreFilter !== 'ALL' && e.storeCode !== ledgerStoreFilter) return false;
+    if (ledgerMechFilter !== 'ALL' && e.mechanism !== ledgerMechFilter) return false;
+    if (ledgerSignFilter === 'POS' && e.deltaVestedPct <= 0) return false;
+    if (ledgerSignFilter === 'NEG' && e.deltaVestedPct >= 0) return false;
+    return true;
+  });
+
+  const resetFilters = () => {
+    setSearch('');
+    setHolderGroupFilter('ALL');
+    setVestingFilter('ALL');
+    setLedgerStoreFilter('ALL');
+    setLedgerMechFilter('ALL');
+    setLedgerSignFilter('ALL');
+  };
 
   const cashNeeded = Math.round((activeStore.currentValuationVnd * pctAmount) / 100);
   const matchingPctDelta = mechanism === 'PROFIT_REINVESTMENT' && withMatching ? Number((pctAmount * 0.25).toFixed(2)) : 0;
@@ -115,9 +172,82 @@ export default function OwnershipWalletPage() {
         ]}
         activeView={view}
         onSelectView={setView}
-        searchValue={view === 'ledger' ? search : null}
-        onSearchChange={view === 'ledger' ? setSearch : null}
-        searchPlaceholder="Tìm theo cửa hàng, cơ chế, nhân sự hoặc mã chứng từ..."
+        searchValue={view === 'captable' || view === 'ledger' ? search : null}
+        onSearchChange={view === 'captable' || view === 'ledger' ? setSearch : null}
+        searchPlaceholder={
+          view === 'captable'
+            ? 'Tìm tên cổ đông hoặc nhóm sở hữu...'
+            : 'Tìm cửa hàng, cơ chế, nhân sự hoặc chứng từ...'
+        }
+        filters={
+          view === 'captable'
+            ? [
+                {
+                  key: 'holderGroup',
+                  label: 'Nhóm cổ đông',
+                  value: holderGroupFilter,
+                  onChange: setHolderGroupFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    ...Object.entries(HOLDER_TYPE_LABELS).map(([k, v]) => ({ value: k, label: v })),
+                  ],
+                },
+                {
+                  key: 'vestingStatus',
+                  label: 'Vesting',
+                  value: vestingFilter,
+                  onChange: setVestingFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    { value: 'FULL', label: 'Đã Vest hoàn toàn' },
+                    { value: 'UNVESTED', label: 'Còn cổ phần chờ Vest' },
+                  ],
+                },
+              ]
+            : view === 'ledger'
+              ? [
+                  {
+                    key: 'ledgerStore',
+                    label: 'Cửa hàng',
+                    value: ledgerStoreFilter,
+                    onChange: setLedgerStoreFilter,
+                    options: [{ value: 'ALL', label: 'Tất cả' }, ...ledgerStores.map((c) => ({ value: c, label: c }))],
+                  },
+                  {
+                    key: 'ledgerMech',
+                    label: 'Cơ chế',
+                    value: ledgerMechFilter,
+                    onChange: setLedgerMechFilter,
+                    options: [
+                      { value: 'ALL', label: 'Tất cả' },
+                      ...ledgerMechs.map((m) => ({ value: m, label: MECHANISM_LABELS[m] || m })),
+                    ],
+                  },
+                  {
+                    key: 'ledgerSign',
+                    label: 'Biến động',
+                    value: ledgerSignFilter,
+                    onChange: setLedgerSignFilter,
+                    options: [
+                      { value: 'ALL', label: 'Tất cả' },
+                      { value: 'POS', label: 'Tăng cổ phần (+)' },
+                      { value: 'NEG', label: 'Giảm / Thu hồi (-)' },
+                    ],
+                  },
+                ]
+              : []
+        }
+        onResetFilters={view === 'captable' || view === 'ledger' ? resetFilters : undefined}
+        resultCount={
+          view === 'captable'
+            ? filteredAccounts.length
+            : view === 'ledger'
+              ? filteredLedger.length
+              : undefined
+        }
+        totalCount={
+          view === 'captable' ? accounts.length : view === 'ledger' ? ledgerEntries.length : undefined
+        }
       />
 
       {toast && (
@@ -153,98 +283,126 @@ export default function OwnershipWalletPage() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
-                <tr>
-                  <th className="px-5 py-3">Chủ thể sở hữu</th>
-                  <th className="px-4 py-3">Nhóm</th>
-                  <th className="px-4 py-3 text-right">Đã Vest</th>
-                  <th className="px-4 py-3 text-right">Chờ Vest</th>
-                  <th className="px-4 py-3 text-right">Giá trị ước tính</th>
-                  <th className="px-4 py-3 text-right">Lợi nhuận đã nhận</th>
-                  <th className="px-4 py-3 text-right">Chi tiết</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {accounts.map((acc) => (
-                  <tr
-                    key={acc.id}
-                    onClick={() =>
-                      setDrawerItem({
-                        title: acc.holderLabel,
-                        subtitle: `${activeStore.code} · ${acc.holderType}`,
-                        badge: `${acc.vestedPercentage}% Vested`,
-                        entityKey: activeStore.code,
-                        fields: [
-                          { label: 'Tỷ lệ đã xác lập (Vested)', value: `${acc.vestedPercentage}%` },
-                          { label: 'Quyền chờ xác lập (Unvested)', value: `${acc.unvestedPercentage}%` },
-                          { label: 'Giá trị vốn ước tính', value: formatVnd((activeStore.currentValuationVnd * acc.vestedPercentage) / 100) },
-                          { label: 'Lợi nhuận đã chia lũy kế', value: formatVnd(acc.totalProfitReceivedVnd) },
-                        ],
-                      })
-                    }
-                    className="cursor-pointer hover:bg-sky-50/50"
-                  >
-                    <td className="px-5 py-3 font-semibold text-slate-900">{acc.holderLabel}</td>
-                    <td className="px-4 py-3 text-slate-500">{acc.holderType}</td>
-                    <td className="px-4 py-3 text-right font-bold text-emerald-700">
-                      <span className="inline-flex items-center gap-1"><Unlock className="h-3.5 w-3.5" /> {acc.vestedPercentage}%</span>
-                    </td>
-                    <td className="px-4 py-3 text-right text-amber-700">
-                      <span className="inline-flex items-center gap-1"><Lock className="h-3.5 w-3.5" /> {acc.unvestedPercentage}%</span>
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium">{formatVnd((activeStore.currentValuationVnd * acc.vestedPercentage) / 100)}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-slate-900">{formatVnd(acc.totalProfitReceivedVnd)}</td>
-                    <td className="px-4 py-3 text-right"><Eye className="ml-auto h-4 w-4 text-slate-400" /></td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th className="w-10 px-3 py-3 text-center">#</th>
+                    <th className="px-4 py-3">Chủ thể sở hữu</th>
+                    <th className="px-4 py-3">Nhóm cổ đông</th>
+                    <th className="px-4 py-3 text-right">Đã Vest</th>
+                    <th className="px-4 py-3 text-right">Chờ Vest</th>
+                    <th className="px-4 py-3 text-right">Giá trị ước tính</th>
+                    <th className="px-4 py-3 text-right">Lợi nhuận đã nhận</th>
+                    <th className="px-4 py-3 text-right">Chi tiết</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredAccounts.length === 0 ? (
+                    <tr>
+                      <td colSpan="8" className="px-4 py-8 text-center text-xs text-slate-500">
+                        Không có cổ đông khớp bộ lọc hiện tại.{' '}
+                        <button type="button" onClick={resetFilters} className="font-semibold text-sky-700 underline">
+                          Xóa bộ lọc
+                        </button>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredAccounts.map((acc, idx) => (
+                      <tr
+                        key={acc.id}
+                        onClick={() =>
+                          setDrawerItem({
+                            title: acc.holderLabel,
+                            subtitle: `${activeStore.code} · ${HOLDER_TYPE_LABELS[acc.holderType] || acc.holderType}`,
+                            badge: `${acc.vestedPercentage}% Vested`,
+                            entityKey: activeStore.code,
+                            fields: [
+                              { label: 'Nhóm cổ đông', value: HOLDER_TYPE_LABELS[acc.holderType] || acc.holderType },
+                              { label: 'Tỷ lệ đã xác lập (Vested)', value: `${acc.vestedPercentage}%` },
+                              { label: 'Quyền chờ xác lập (Unvested)', value: `${acc.unvestedPercentage}%` },
+                              { label: 'Giá trị vốn ước tính', value: formatVnd((activeStore.currentValuationVnd * acc.vestedPercentage) / 100) },
+                              { label: 'Lợi nhuận đã chia lũy kế', value: formatVnd(acc.totalProfitReceivedVnd) },
+                            ],
+                          })
+                        }
+                        className="cursor-pointer hover:bg-sky-50/50"
+                      >
+                        <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">{acc.holderLabel}</td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-medium ${HOLDER_BADGE_COLORS[acc.holderType] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                            {HOLDER_TYPE_LABELS[acc.holderType] || acc.holderType}
+                          </span>
+                        </td>
+                        <td className="num px-4 py-3 text-right font-bold text-emerald-700">
+                          <span className="inline-flex items-center gap-1"><Unlock className="h-3.5 w-3.5" /> {acc.vestedPercentage}%</span>
+                        </td>
+                        <td className="num px-4 py-3 text-right text-amber-700">
+                          <span className="inline-flex items-center gap-1"><Lock className="h-3.5 w-3.5" /> {acc.unvestedPercentage}%</span>
+                        </td>
+                        <td className="num px-4 py-3 text-right font-medium">{formatVnd((activeStore.currentValuationVnd * acc.vestedPercentage) / 100)}</td>
+                        <td className="num px-4 py-3 text-right font-semibold text-slate-900">{formatVnd(acc.totalProfitReceivedVnd)}</td>
+                        <td className="px-4 py-3 text-right"><Eye className="ml-auto h-4 w-4 text-slate-400" /></td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
 
       {view === 'ledger' && (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Ngày</th>
-                <th className="px-4 py-3">Cửa hàng</th>
-                <th className="px-4 py-3">Cơ chế</th>
-                <th className="px-4 py-3">Nhân sự</th>
-                <th className="px-4 py-3 text-right">Biến động Vested</th>
-                <th className="px-4 py-3 text-right">Giá trị tiền</th>
-                <th className="px-4 py-3">Chứng từ</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredLedger.length === 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
-                  <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
-                    Không có bút toán khớp bộ lọc.{' '}
-                    <button type="button" onClick={() => setSearch('')} className="font-semibold text-sky-700 underline">
-                      Xóa bộ lọc
-                    </button>
-                  </td>
+                  <th className="w-10 px-3 py-3 text-center">#</th>
+                  <th className="px-4 py-3">Ngày</th>
+                  <th className="px-4 py-3">Cửa hàng</th>
+                  <th className="px-4 py-3">Cơ chế ghi nhận</th>
+                  <th className="px-4 py-3">Nhân sự</th>
+                  <th className="px-4 py-3 text-right">Biến động Vested</th>
+                  <th className="px-4 py-3 text-right">Giá trị tiền</th>
+                  <th className="px-4 py-3">Chứng từ</th>
                 </tr>
-              ) : (
-                filteredLedger.map((e) => (
-                  <tr key={e.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 text-slate-500">{e.date}</td>
-                    <td className="px-4 py-3 font-mono font-bold text-sky-700">{e.storeCode}</td>
-                    <td className="px-4 py-3"><span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">{e.mechanism}</span></td>
-                    <td className="px-4 py-3 font-medium text-slate-900">{e.actor}</td>
-                    <td className={`px-4 py-3 text-right font-bold ${e.deltaVestedPct >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-                      {e.deltaVestedPct >= 0 ? `+${e.deltaVestedPct}` : e.deltaVestedPct}%
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredLedger.length === 0 ? (
+                  <tr>
+                    <td colSpan="8" className="px-4 py-8 text-center text-xs text-slate-500">
+                      Không có bút toán khớp bộ lọc.{' '}
+                      <button type="button" onClick={resetFilters} className="font-semibold text-sky-700 underline">
+                        Xóa bộ lọc
+                      </button>
                     </td>
-                    <td className="px-4 py-3 text-right font-medium">{formatVnd(e.cashVnd)}</td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-600">{e.evidenceRef}</td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  filteredLedger.map((e, idx) => (
+                    <tr key={e.id} className="hover:bg-slate-50">
+                      <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                      <td className="num px-4 py-3 text-slate-500">{e.date}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-sky-700">{e.storeCode}</td>
+                      <td className="px-4 py-3">
+                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-800">
+                          {MECHANISM_LABELS[e.mechanism] || e.mechanism}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-medium text-slate-900">{e.actor}</td>
+                      <td className={`num px-4 py-3 text-right font-bold ${e.deltaVestedPct >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                        {e.deltaVestedPct >= 0 ? `+${e.deltaVestedPct}` : e.deltaVestedPct}%
+                      </td>
+                      <td className="num px-4 py-3 text-right font-medium">{formatVnd(e.cashVnd)}</td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-slate-600">{e.evidenceRef}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

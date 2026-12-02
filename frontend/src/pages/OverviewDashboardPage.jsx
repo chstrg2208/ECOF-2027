@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, BookOpen, Building2, CheckCircle2, Eye, Plus, ShieldCheck, Store } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BookOpen, Building2, CheckCircle2, Eye, LayoutGrid, List, Plus, ShieldCheck, Store } from 'lucide-react';
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
@@ -10,24 +10,42 @@ import SlideOverDrawer from '../components/SlideOverDrawer';
 import StrategicKpiAndHoldingPanel from '../components/StrategicKpiAndHoldingPanel';
 
 const FORMAT_LABELS = { M1_CART: 'M1 Xe Cà Phê', M2_KIOSK: 'M2 Micro Kiosk', M3_STORE: 'M3 Community Store' };
+const LEGAL_LABELS = { CO_OWNED_ENTITY: 'Pháp nhân đồng sở hữu', PROFIT_SHARING_PILOT: 'Thí điểm chia lợi nhuận' };
 
 export default function OverviewDashboardPage() {
   const { activeProfile, setActiveStoreCode } = useRoleDemo();
   const { stores, approvals, inventory, cellReplications, staffAcademy, createStore } = useEcofWorkspace();
 
   const [view, setView] = useState('all');
+  const [viewMode, setViewMode] = useState('list');
   const [search, setSearch] = useState('');
+  const [formatFilter, setFormatFilter] = useState('ALL');
+  const [managerFilter, setManagerFilter] = useState('ALL');
+  const [districtFilter, setDistrictFilter] = useState('ALL');
   const [drawerStore, setDrawerStore] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [toast, setToast] = useState(null);
+
+  const uniqueManagers = [...new Set(stores.map((s) => s.managerName))];
+  const uniqueDistricts = [...new Set(stores.map((s) => s.district))];
+
+  const resetFilters = () => {
+    setSearch('');
+    setFormatFilter('ALL');
+    setManagerFilter('ALL');
+    setDistrictFilter('ALL');
+  };
 
   const filteredStores = stores.filter((s) => {
     const q = search.trim().toLowerCase();
     const matchesSearch = !q || `${s.code} ${s.name} ${s.district} ${s.managerName}`.toLowerCase().includes(q);
     if (!matchesSearch) return false;
-    if (view === 'm1') return s.storeFormat === 'M1_CART';
-    if (view === 'coowned') return s.legalStage === 'CO_OWNED_ENTITY';
-    if (view === 'alert') return s.avgCupsPerDay < 62;
+    if (view === 'm1' && s.storeFormat !== 'M1_CART') return false;
+    if (view === 'coowned' && s.legalStage !== 'CO_OWNED_ENTITY') return false;
+    if (view === 'alert' && s.avgCupsPerDay >= 62) return false;
+    if (formatFilter !== 'ALL' && s.storeFormat !== formatFilter) return false;
+    if (managerFilter !== 'ALL' && s.managerName !== managerFilter) return false;
+    if (districtFilter !== 'ALL' && s.district !== districtFilter) return false;
     return true;
   });
 
@@ -115,99 +133,197 @@ export default function OverviewDashboardPage() {
         views={views}
         activeView={view}
         onSelectView={setView}
+        viewModes={
+          view === 'roadmap36m'
+            ? undefined
+            : [
+                { key: 'list', label: 'Danh sách', icon: List },
+                { key: 'grid', label: 'Dạng Thẻ', icon: LayoutGrid },
+              ]
+        }
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        filters={
+          view === 'roadmap36m'
+            ? []
+            : [
+                {
+                  key: 'format',
+                  label: 'Loại hình',
+                  value: formatFilter,
+                  onChange: setFormatFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    { value: 'M1_CART', label: 'M1 Xe Cà Phê' },
+                    { value: 'M2_KIOSK', label: 'M2 Micro Kiosk' },
+                    { value: 'M3_STORE', label: 'M3 Community Store' },
+                  ],
+                },
+                {
+                  key: 'manager',
+                  label: 'Quản lý',
+                  value: managerFilter,
+                  onChange: setManagerFilter,
+                  options: [{ value: 'ALL', label: 'Tất cả' }, ...uniqueManagers.map((m) => ({ value: m, label: m }))],
+                },
+                {
+                  key: 'district',
+                  label: 'Khu vực',
+                  value: districtFilter,
+                  onChange: setDistrictFilter,
+                  options: [{ value: 'ALL', label: 'Tất cả' }, ...uniqueDistricts.map((d) => ({ value: d, label: d }))],
+                },
+              ]
+        }
+        onResetFilters={resetFilters}
+        resultCount={view === 'roadmap36m' ? undefined : filteredStores.length}
+        totalCount={view === 'roadmap36m' ? undefined : stores.length}
         searchValue={view === 'roadmap36m' ? null : search}
         onSearchChange={view === 'roadmap36m' ? null : setSearch}
-        searchPlaceholder="Tìm theo mã (M1-HCM-001), tên xe, quận, Managing Partner..."
+        searchPlaceholder="Tìm mã (M1-HCM-001), tên xe, quận..."
       />
 
       {view === 'roadmap36m' ? (
         <StrategicKpiAndHoldingPanel stores={stores} staffAcademy={staffAcademy} />
       ) : (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white xl:col-span-2">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Mã & Điểm Bán</th>
-                  <th className="px-3 py-3">Loại</th>
-                  <th className="px-3 py-3">Quản Lý</th>
-                  <th className="px-3 py-3 text-right">Ly/Ngày</th>
-                  <th className="px-3 py-3 text-right">Doanh Thu Tháng</th>
-                  <th className="px-3 py-3">Trạng Thái</th>
-                  <th className="px-3 py-3 text-right">Xem</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredStores.length === 0 ? (
-                  <tr>
-                    <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
-                      Không tìm thấy điểm bán khớp bộ lọc hiện tại.{' '}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearch('');
-                          setView('all');
-                        }}
-                        className="font-semibold text-sky-700 underline"
-                      >
-                        Xóa bộ lọc
-                      </button>
-                    </td>
-                  </tr>
-                ) : (
-                  filteredStores.map((s) => {
-                    const aboveBreakEven = s.avgCupsPerDay >= 62;
-                    return (
-                      <tr
-                        key={s.code}
-                        onClick={() => setDrawerStore(s)}
-                        className="cursor-pointer transition hover:bg-sky-50/50"
-                      >
-                        <td className="px-4 py-3">
-                          <div className="font-mono text-[11px] font-bold text-sky-700">{s.code}</div>
-                          <div className="font-semibold text-slate-900">{s.name}</div>
-                          <div className="text-[11px] text-slate-500">{s.district}</div>
-                        </td>
-                        <td className="px-3 py-3 text-slate-600">{FORMAT_LABELS[s.storeFormat]}</td>
-                        <td className="px-3 py-3 font-medium text-slate-800">{s.managerName}</td>
-                        <td className="px-3 py-3 text-right font-bold">
-                          <span className={aboveBreakEven ? 'text-slate-900' : 'text-rose-600'}>{s.avgCupsPerDay}</span>
-                        </td>
-                        <td className="px-3 py-3 text-right font-semibold text-slate-900">{formatVnd(s.accumulatedRevenueVnd)}</td>
-                        <td className="px-3 py-3">
-                          {aboveBreakEven ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                              <CheckCircle2 className="h-3 w-3" /> Vượt hòa vốn
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                              <AlertTriangle className="h-3 w-3" /> Bảo vệ lương
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-3 py-3 text-right">
+          {viewMode === 'list' ? (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white xl:col-span-2">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
+                    <tr>
+                      <th className="w-10 px-3 py-3 text-center">#</th>
+                      <th className="px-4 py-3">Mã & Điểm Bán</th>
+                      <th className="px-3 py-3">Loại</th>
+                      <th className="px-3 py-3">Quản Lý</th>
+                      <th className="px-3 py-3 text-right">Ly/Ngày</th>
+                      <th className="px-3 py-3 text-right">Doanh Thu Tháng</th>
+                      <th className="px-3 py-3 text-right">Quỹ Dự Phòng 30%</th>
+                      <th className="px-3 py-3">Trạng Thái</th>
+                      <th className="px-3 py-3 text-right">Xem</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredStores.length === 0 ? (
+                      <tr>
+                        <td colSpan="9" className="px-4 py-8 text-center text-xs text-slate-500">
+                          Không tìm thấy điểm bán khớp bộ lọc hiện tại.{' '}
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveStoreCode(s.code);
-                              setDrawerStore(s);
+                            onClick={() => {
+                              resetFilters();
+                              setView('all');
                             }}
-                            aria-label={`Xem chi tiết ${s.code}`}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-sky-700"
+                            className="font-semibold text-sky-700 underline"
                           >
-                            <Eye className="h-4 w-4" />
+                            Xóa bộ lọc
                           </button>
                         </td>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                    ) : (
+                      filteredStores.map((s, idx) => {
+                        const aboveBreakEven = s.avgCupsPerDay >= 62;
+                        const pctBar = Math.min(100, Math.round((s.avgCupsPerDay / 165) * 100));
+                        return (
+                          <tr
+                            key={s.code}
+                            onClick={() => setDrawerStore(s)}
+                            className="cursor-pointer transition hover:bg-sky-50/50"
+                          >
+                            <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                            <td className="px-4 py-3">
+                              <div className="font-mono text-[11px] font-bold text-sky-700">{s.code}</div>
+                              <div className="font-semibold text-slate-900">{s.name}</div>
+                              <div className="text-[11px] text-slate-500">{s.district}</div>
+                            </td>
+                            <td className="px-3 py-3">
+                              <div className="font-medium text-slate-700">{FORMAT_LABELS[s.storeFormat]}</div>
+                              <div className="text-[11px] text-slate-400">{LEGAL_LABELS[s.legalStage] || s.legalStage}</div>
+                            </td>
+                            <td className="px-3 py-3 font-medium text-slate-800">{s.managerName}</td>
+                            <td className="px-3 py-3 text-right">
+                              <div className={`num font-bold ${aboveBreakEven ? 'text-slate-900' : 'text-rose-600'}`}>{s.avgCupsPerDay} ly</div>
+                              <div className="mt-1 ml-auto h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
+                                <div className={`h-full rounded-full ${aboveBreakEven ? 'bg-emerald-500' : 'bg-rose-500'}`} style={{ width: `${pctBar}%` }} />
+                              </div>
+                            </td>
+                            <td className="num px-3 py-3 text-right font-semibold text-slate-900">{formatVnd(s.accumulatedRevenueVnd)}</td>
+                            <td className="num px-3 py-3 text-right font-medium text-slate-700">{formatVnd(s.reserveFundBalanceVnd)}</td>
+                            <td className="px-3 py-3">
+                              {aboveBreakEven ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                  <CheckCircle2 className="h-3 w-3" /> Vượt hòa vốn
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                                  <AlertTriangle className="h-3 w-3" /> Bảo vệ lương
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-3 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveStoreCode(s.code);
+                                  setDrawerStore(s);
+                                }}
+                                aria-label={`Xem chi tiết ${s.code}`}
+                                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-sky-700"
+                              >
+                                <Eye className="h-4 w-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <div className="xl:col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2 content-start">
+              {filteredStores.map((s) => {
+                const aboveBreakEven = s.avgCupsPerDay >= 62;
+                return (
+                  <div
+                    key={s.code}
+                    onClick={() => setDrawerStore(s)}
+                    className="cursor-pointer rounded-xl border border-slate-200 bg-white p-4 transition hover:border-sky-300"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-[11px] font-bold text-sky-700">{s.code}</span>
+                        <h3 className="mt-0.5 text-sm font-bold text-slate-900">{s.name}</h3>
+                        <p className="text-[11px] text-slate-500">{s.district} · {FORMAT_LABELS[s.storeFormat]}</p>
+                      </div>
+                      {aboveBreakEven ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                          <CheckCircle2 className="h-3 w-3" /> Vượt 62 ly
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                          <AlertTriangle className="h-3 w-3" /> Bảo vệ lương
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 text-xs">
+                      <div>
+                        <div className="text-[11px] text-slate-400">Quản lý MP</div>
+                        <div className="font-semibold text-slate-800">{s.managerName}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[11px] text-slate-400">Công suất / Doanh thu</div>
+                        <div className="num font-bold text-slate-900">{s.avgCupsPerDay} ly · {formatVnd(s.accumulatedRevenueVnd)}</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
         <div className="space-y-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4">

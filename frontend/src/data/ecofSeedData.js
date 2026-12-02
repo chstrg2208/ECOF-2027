@@ -64,3 +64,57 @@ export const CAREER_LEVELS = [
   { order: 5, code: 'FRANCHISE_PARTNER', title: 'Franchise Partner', minScore: 8, timeRange: '30–48 tháng', detail: 'Được xét đồng đầu tư mở cửa hàng mới.' },
   { order: 6, code: 'AREA_DEVELOPMENT_PARTNER', title: 'Area Development Partner', minScore: 8, timeRange: 'Sau 48 tháng', detail: 'Phát triển cụm cửa hàng & đào tạo kế cận.' },
 ];
+
+export const SHIFT_DEFINITIONS = [
+  { key: 'MORNING', label: 'Ca Sáng', timeRange: '06:30 – 11:30', shortLabel: 'Sáng' },
+  { key: 'AFTERNOON', label: 'Ca Chiều', timeRange: '11:30 – 17:00', shortLabel: 'Chiều' },
+  { key: 'EVENING', label: 'Ca Tối', timeRange: '17:00 – 22:00', shortLabel: 'Tối' },
+];
+
+export function buildDefaultShiftsToday(store = {}) {
+  const avg = Number(store.avgCupsPerDay) || 80;
+  const morningCups = Math.max(14, Math.round(avg * 0.48));
+  const morningRev = morningCups * 22000;
+  const afternoonCups = Number(store.openShiftCups) || 0;
+  const afternoonRev = Number(store.openShiftRevenueVnd) || 0;
+  const afternoonCogs = Number(store.openShiftCogsVnd) || 0;
+
+  return {
+    activeShiftKey: 'AFTERNOON',
+    shiftsToday: {
+      MORNING: {
+        key: 'MORNING',
+        label: 'Ca Sáng',
+        timeRange: '06:30 – 11:30',
+        status: 'CLOSED',
+        cups: morningCups,
+        revenueVnd: morningRev,
+        cogsVnd: Math.round(morningRev * 0.35),
+        closedAt: '11:32',
+        closedBy: store.managerName || 'Nguyễn Hoàng Nam',
+      },
+      AFTERNOON: {
+        key: 'AFTERNOON',
+        label: 'Ca Chiều',
+        timeRange: '11:30 – 17:00',
+        status: 'OPEN',
+        cups: afternoonCups,
+        revenueVnd: afternoonRev,
+        cogsVnd: afternoonCogs,
+        closedAt: null,
+        closedBy: null,
+      },
+      EVENING: {
+        key: 'EVENING',
+        label: 'Ca Tối',
+        timeRange: '17:00 – 22:00',
+        status: 'PENDING',
+        cups: 0,
+        revenueVnd: 0,
+        cogsVnd: 0,
+        closedAt: null,
+        closedBy: null,
+      },
+    },
+  };
+}

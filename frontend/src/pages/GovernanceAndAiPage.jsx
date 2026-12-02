@@ -6,27 +6,72 @@ import AiAdvisorConsole from '../components/AiAdvisorConsole';
 import SavedViewTabs from '../components/SavedViewTabs';
 import SlideOverDrawer from '../components/SlideOverDrawer';
 
+const REQUEST_TYPE_LABELS = {
+  PNL_CLOSING: 'Chốt sổ P&L',
+  EQUITY_DIRECT_BUY: 'Mua vốn trực tiếp',
+  EQUITY_GRANT: 'Cấp/Tái đầu tư cổ phần',
+  VESTING_UNLOCK: 'Giải tỏa Vesting',
+  CAPITAL_CALL: 'Gọi vốn bổ sung',
+  LEAVER_BUYBACK: 'Mua lại vốn nghỉ việc',
+  LEGAL_STAGE_UPGRADE: 'Chuyển đổi pháp nhân',
+};
+
+const APPROVAL_STATUS_LABELS = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+};
+
 export default function GovernanceAndAiPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
   const { stores, inventory, approvals, auditLogs, cellReplications, decideApproval, restockFromHolding, exportStoreAuditBundle } = useEcofWorkspace();
 
   const [view, setView] = useState('pending');
   const [search, setSearch] = useState('');
+  const [storeFilter, setStoreFilter] = useState('ALL');
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [checkerFilter, setCheckerFilter] = useState('ALL');
+  const [auditGroupFilter, setAuditGroupFilter] = useState('ALL');
   const [drawerTicket, setDrawerTicket] = useState(null);
   const [toast, setToast] = useState(null);
 
   const activeStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
+  const approvalStores = [...new Set(approvals.map((a) => a.storeCode))];
+  const approvalTypes = [...new Set(approvals.map((a) => a.requestType))];
 
   const q = search.trim().toLowerCase();
   const filteredApprovals = approvals.filter((a) => {
     const matchText = !q || `${a.code} ${a.storeCode} ${a.title} ${a.makerName} ${a.evidenceRef}`.toLowerCase().includes(q);
     if (!matchText) return false;
-    if (view === 'pending') return a.status === 'PENDING';
-    if (view === 'approved') return a.status === 'APPROVED';
+    if (view === 'pending' && a.status !== 'PENDING') return false;
+    if (view === 'approved' && a.status !== 'APPROVED') return false;
+    if (storeFilter !== 'ALL' && a.storeCode !== storeFilter) return false;
+    if (typeFilter !== 'ALL' && a.requestType !== typeFilter) return false;
+    if (checkerFilter === 'CAN_APPROVE' && a.makerKey === activeProfile.key) return false;
+    if (checkerFilter === 'SELF_CREATED' && a.makerKey !== activeProfile.key) return false;
     return true;
   });
 
-  const filteredLogs = auditLogs.filter((l) => !q || `${l.actor} ${l.action} ${l.evidenceRef}`.toLowerCase().includes(q));
+  const filteredLogs = auditLogs.filter((l) => {
+    const matchText = !q || `${l.actor} ${l.action} ${l.evidenceRef}`.toLowerCase().includes(q);
+    if (!matchText) return false;
+    const text = `${l.action} ${l.evidenceRef}`.toUpperCase();
+    if (auditGroupFilter === 'POS' && !text.includes('SHIFT') && !text.includes('POS') && !text.includes('HOLD') && !text.includes('WASTAGE')) return false;
+    if (auditGroupFilter === 'PNL' && !text.includes('P&L') && !text.includes('PNL')) return false;
+    if (auditGroupFilter === 'EQUITY' && !text.includes('CỔ PHẦN') && !text.includes('AUDIT') && !text.includes('TK-')) return false;
+    if (auditGroupFilter === 'CELL' && !text.includes('NHÂN BẢN') && !text.includes('CELL') && !text.includes('THĂNG CẤP')) return false;
+    return true;
+  });
+
+  const resetFilters = () => {
+    setSearch('');
+    setStoreFilter('ALL');
+    setTypeFilter('ALL');
+    setCheckerFilter('ALL');
+    setAuditGroupFilter('ALL');
+  };
+
+  const isApprovalView = view === 'pending' || view === 'all' || view === 'approved';
 
   return (
     <div className="space-y-5">
@@ -47,6 +92,59 @@ export default function GovernanceAndAiPage() {
         ]}
         activeView={view}
         onSelectView={setView}
+        filters={
+          isApprovalView
+            ? [
+                {
+                  key: 'storeFilter',
+                  label: 'Cửa hàng',
+                  value: storeFilter,
+                  onChange: setStoreFilter,
+                  options: [{ value: 'ALL', label: 'Tất cả' }, ...approvalStores.map((c) => ({ value: c, label: c }))],
+                },
+                {
+                  key: 'typeFilter',
+                  label: 'Loại hồ sơ',
+                  value: typeFilter,
+                  onChange: setTypeFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    ...approvalTypes.map((t) => ({ value: t, label: REQUEST_TYPE_LABELS[t] || t })),
+                  ],
+                },
+                {
+                  key: 'checkerFilter',
+                  label: 'Quyền duyệt',
+                  value: checkerFilter,
+                  onChange: setCheckerFilter,
+                  options: [
+                    { value: 'ALL', label: 'Tất cả' },
+                    { value: 'CAN_APPROVE', label: 'Tôi có thể duyệt (Maker != tôi)' },
+                    { value: 'SELF_CREATED', label: 'Do tôi tạo (Chặn tự duyệt)' },
+                  ],
+                },
+              ]
+            : view === 'audit'
+              ? [
+                  {
+                    key: 'auditGroup',
+                    label: 'Nghiệp vụ',
+                    value: auditGroupFilter,
+                    onChange: setAuditGroupFilter,
+                    options: [
+                      { value: 'ALL', label: 'Tất cả' },
+                      { value: 'POS', label: 'POS & Chuỗi cung ứng' },
+                      { value: 'PNL', label: 'Chốt P&L tháng' },
+                      { value: 'EQUITY', label: 'Cổ phần & Hồ sơ duyệt' },
+                      { value: 'CELL', label: 'Nhân bản & Academy' },
+                    ],
+                  },
+                ]
+              : []
+        }
+        onResetFilters={view === 'ai' ? undefined : resetFilters}
+        resultCount={isApprovalView ? filteredApprovals.length : view === 'audit' ? filteredLogs.length : undefined}
+        totalCount={isApprovalView ? approvals.length : view === 'audit' ? auditLogs.length : undefined}
         searchValue={view === 'ai' ? null : search}
         onSearchChange={view === 'ai' ? null : setSearch}
         searchPlaceholder="Tìm theo mã TK-2601, cửa hàng, Maker, chứng từ..."
@@ -58,95 +156,102 @@ export default function GovernanceAndAiPage() {
         </div>
       )}
 
-      {(view === 'pending' || view === 'all' || view === 'approved') && (
+      {isApprovalView && (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Mã & Cửa hàng</th>
-                <th className="px-4 py-3">Nội dung đề xuất</th>
-                <th className="px-4 py-3">Maker & Chứng từ</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3 text-right">Xử lý</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredApprovals.length === 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
-                  <td colSpan="5" className="px-4 py-8 text-center text-xs text-slate-500">
-                    Không có hồ sơ nào trong bộ lọc hiện tại.{' '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearch('');
-                        setView('all');
-                      }}
-                      className="font-semibold text-sky-700 underline"
-                    >
-                      Xem tất cả hồ sơ
-                    </button>
-                  </td>
+                  <th className="w-10 px-3 py-3 text-center">#</th>
+                  <th className="px-4 py-3">Mã & Cửa hàng</th>
+                  <th className="px-4 py-3">Loại & Nội dung đề xuất</th>
+                  <th className="px-4 py-3">Maker & Chứng từ</th>
+                  <th className="px-4 py-3">Trạng thái</th>
+                  <th className="px-4 py-3 text-right">Xử lý</th>
                 </tr>
-              ) : (
-                filteredApprovals.map((item) => {
-                  const isSelf = item.makerKey === activeProfile.key;
-                  const isPending = item.status === 'PENDING';
-                  return (
-                    <tr key={item.id} onClick={() => setDrawerTicket(item)} className="cursor-pointer hover:bg-sky-50/40">
-                      <td className="px-4 py-3">
-                        <div className="font-mono font-bold text-sky-700">{item.code}</div>
-                        <div className="font-semibold text-slate-700">{item.storeCode}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">{item.title}</div>
-                        <div className="mt-0.5 text-[11px] text-slate-500">{item.summary}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-slate-800">{item.makerName}</div>
-                        <div className="font-mono text-[11px] text-slate-500">{item.evidenceRef}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                            item.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : item.status === 'REJECTED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                        {isPending ? (
-                          <div className="inline-flex flex-col items-end gap-1">
-                            <div className="inline-flex gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setToast(decideApproval(item.id, 'APPROVED', activeProfile))}
-                                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
-                              >
-                                <Check className="h-3 w-3" /> Duyệt
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setToast(decideApproval(item.id, 'REJECTED', activeProfile))}
-                                className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
-                              >
-                                <X className="h-3 w-3" /> Từ chối
-                              </button>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredApprovals.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" className="px-4 py-8 text-center text-xs text-slate-500">
+                      Không có hồ sơ nào trong bộ lọc hiện tại.{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetFilters();
+                          setView('all');
+                        }}
+                        className="font-semibold text-sky-700 underline"
+                      >
+                        Xem tất cả hồ sơ
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredApprovals.map((item, idx) => {
+                    const isSelf = item.makerKey === activeProfile.key;
+                    const isPending = item.status === 'PENDING';
+                    return (
+                      <tr key={item.id} onClick={() => setDrawerTicket(item)} className="cursor-pointer hover:bg-sky-50/40">
+                        <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-mono font-bold text-sky-700">{item.code}</div>
+                          <div className="font-semibold text-slate-700">{item.storeCode}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 mb-1">
+                            {REQUEST_TYPE_LABELS[item.requestType] || item.requestType}
+                          </span>
+                          <div className="font-semibold text-slate-900">{item.title}</div>
+                          <div className="mt-0.5 text-[11px] text-slate-500">{item.summary}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-slate-800">{item.makerName}</div>
+                          <div className="font-mono text-[11px] text-slate-500">{item.evidenceRef}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              item.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : item.status === 'REJECTED' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'
+                            }`}
+                          >
+                            {APPROVAL_STATUS_LABELS[item.status] || item.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                          {isPending ? (
+                            <div className="inline-flex flex-col items-end gap-1">
+                              <div className="inline-flex gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setToast(decideApproval(item.id, 'APPROVED', activeProfile))}
+                                  className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                                >
+                                  <Check className="h-3 w-3" /> Duyệt
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setToast(decideApproval(item.id, 'REJECTED', activeProfile))}
+                                  className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                                >
+                                  <X className="h-3 w-3" /> Từ chối
+                                </button>
+                              </div>
+                              {isSelf && <span className="text-[10px] text-amber-700">Chặn tự duyệt (Maker == Checker)</span>}
                             </div>
-                            {isSelf && <span className="text-[10px] text-amber-700">Chặn tự duyệt (Maker == Checker)</span>}
-                          </div>
-                        ) : (
-                          <button type="button" onClick={() => setDrawerTicket(item)} className="rounded p-1 text-slate-400 hover:text-sky-700">
-                            <Eye className="h-4 w-4" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                          ) : (
+                            <button type="button" onClick={() => setDrawerTicket(item)} className="rounded p-1 text-slate-400 hover:text-sky-700">
+                              <Eye className="h-4 w-4" />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

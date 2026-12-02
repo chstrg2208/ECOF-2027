@@ -52,45 +52,58 @@ function RenderIcon({ name, className }) {
 export default function OnboardingGuidePage() {
   const [activeTab, setActiveTab] = useState('quickstart');
   const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('ALL');
   const { activeKey, setActiveKey, activeProfile } = useRoleDemo();
   const navigate = useNavigate();
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
+  const matchesRoleText = (text) => {
+    if (roleFilter === 'ALL') return true;
+    const t = String(text || '').toLowerCase();
+    if (roleFilter === 'HOLDING_ADMIN') return t.includes('holding') || t.includes('tất cả') || t.includes('admin');
+    if (roleFilter === 'STORE_MP') return t.includes('mp') || t.includes('quản lý') || t.includes('tất cả');
+    if (roleFilter === 'BARISTA_PARTNER') return t.includes('barista') || t.includes('partner') || t.includes('tất cả');
+    if (roleFilter === 'ASSOCIATE') return t.includes('associate') || t.includes('học việc') || t.includes('tất cả');
+    return true;
+  };
 
   const filteredSteps = useMemo(() => {
-    if (!normalizedQuery) return QUICKSTART_STEPS;
-    return QUICKSTART_STEPS.filter(
-      (s) => s.title.toLowerCase().includes(normalizedQuery) || s.summary.toLowerCase().includes(normalizedQuery)
-    );
-  }, [normalizedQuery]);
+    return QUICKSTART_STEPS.filter((s) => {
+      const okQ = !normalizedQuery || s.title.toLowerCase().includes(normalizedQuery) || s.summary.toLowerCase().includes(normalizedQuery);
+      return okQ && matchesRoleText(`${s.title} ${s.summary}`);
+    });
+  }, [normalizedQuery, roleFilter]);
 
   const filteredModules = useMemo(() => {
-    if (!normalizedQuery) return MODULE_GUIDES;
-    return MODULE_GUIDES.filter(
-      (m) =>
+    return MODULE_GUIDES.filter((m) => {
+      const okQ =
+        !normalizedQuery ||
         m.title.toLowerCase().includes(normalizedQuery) ||
         m.purpose.toLowerCase().includes(normalizedQuery) ||
         m.whoUses.toLowerCase().includes(normalizedQuery) ||
-        m.actions.some((a) => a.toLowerCase().includes(normalizedQuery))
-    );
-  }, [normalizedQuery]);
+        m.actions.some((a) => a.toLowerCase().includes(normalizedQuery));
+      return okQ && matchesRoleText(`${m.whoUses} ${m.purpose}`);
+    });
+  }, [normalizedQuery, roleFilter]);
 
   const filteredRoles = useMemo(() => {
-    if (!normalizedQuery) return ROLE_GUIDES;
-    return ROLE_GUIDES.filter(
-      (r) =>
+    return ROLE_GUIDES.filter((r) => {
+      const okQ =
+        !normalizedQuery ||
         r.title.toLowerCase().includes(normalizedQuery) ||
         r.description.toLowerCase().includes(normalizedQuery) ||
-        r.canDo.toLowerCase().includes(normalizedQuery)
-    );
-  }, [normalizedQuery]);
+        r.canDo.toLowerCase().includes(normalizedQuery);
+      const okRole = roleFilter === 'ALL' || r.key === roleFilter;
+      return okQ && okRole;
+    });
+  }, [normalizedQuery, roleFilter]);
 
   const filteredFaq = useMemo(() => {
-    if (!normalizedQuery) return FAQ_AND_GLOSSARY;
-    return FAQ_AND_GLOSSARY.filter(
-      (f) => f.term.toLowerCase().includes(normalizedQuery) || f.answer.toLowerCase().includes(normalizedQuery)
-    );
-  }, [normalizedQuery]);
+    return FAQ_AND_GLOSSARY.filter((f) => {
+      const okQ = !normalizedQuery || f.term.toLowerCase().includes(normalizedQuery) || f.answer.toLowerCase().includes(normalizedQuery);
+      return okQ && matchesRoleText(`${f.term} ${f.answer}`);
+    });
+  }, [normalizedQuery, roleFilter]);
 
   const tabs = [
     { key: 'quickstart', label: 'Bắt Đầu Nhanh', count: filteredSteps.length },
@@ -98,6 +111,24 @@ export default function OnboardingGuidePage() {
     { key: 'roles', label: 'Phân Quyền 4 Vai Trò', count: filteredRoles.length },
     { key: 'faq', label: 'Thuật Ngữ & Hỏi Đáp', count: filteredFaq.length },
   ];
+
+  const activeResultCount =
+    activeTab === 'quickstart'
+      ? filteredSteps.length
+      : activeTab === 'modules'
+        ? filteredModules.length
+        : activeTab === 'roles'
+          ? filteredRoles.length
+          : filteredFaq.length;
+
+  const activeTotalCount =
+    activeTab === 'quickstart'
+      ? QUICKSTART_STEPS.length
+      : activeTab === 'modules'
+        ? MODULE_GUIDES.length
+        : activeTab === 'roles'
+          ? ROLE_GUIDES.length
+          : FAQ_AND_GLOSSARY.length;
 
   const handleActivateRole = (roleKey, destination) => {
     setActiveKey(roleKey);
@@ -131,6 +162,27 @@ export default function OnboardingGuidePage() {
         views={tabs}
         activeView={activeTab}
         onSelectView={setActiveTab}
+        filters={[
+          {
+            key: 'role',
+            label: 'Vai trò liên quan',
+            value: roleFilter,
+            onChange: setRoleFilter,
+            options: [
+              { value: 'ALL', label: 'Tất cả vai trò' },
+              { value: 'HOLDING_ADMIN', label: 'Holding Admin' },
+              { value: 'STORE_MP', label: 'Managing Partner' },
+              { value: 'BARISTA_PARTNER', label: 'Barista Partner' },
+              { value: 'ASSOCIATE', label: 'Associate (Học việc)' },
+            ],
+          },
+        ]}
+        onResetFilters={() => {
+          setSearchQuery('');
+          setRoleFilter('ALL');
+        }}
+        resultCount={activeResultCount}
+        totalCount={activeTotalCount}
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Tìm hướng dẫn: POS, 62 ly, cổ phần, Maker-Checker..."

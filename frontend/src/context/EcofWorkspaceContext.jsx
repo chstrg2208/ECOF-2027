@@ -9,13 +9,21 @@ import {
   INITIAL_SHIFT_LOGS,
   INITIAL_STAFF_ACADEMY,
 } from '../data/ecofExtendedSeed';
-import { applyApprovedEquityEffects, buildAuditHash, buildNewStoreAndCapTable, downloadIndependentAuditBundle, nowTimestamp } from './ecofWorkspaceActions';
+import {
+  applyApprovedEquityEffects,
+  buildAuditHash,
+  buildNewStoreAndCapTable,
+  closeStoreShiftSlot,
+  downloadIndependentAuditBundle,
+  ensureStoreShifts,
+  nowTimestamp,
+} from './ecofWorkspaceActions';
 
-const STORAGE_KEY = 'ecof_2027_workspace_v3';
+const STORAGE_KEY = 'ecof_2027_workspace_v4';
 
 function createInitialState() {
   return {
-    stores: INITIAL_STORES,
+    stores: INITIAL_STORES.map((s) => ensureStoreShifts(s)),
     inventory: INITIAL_INVENTORY,
     capTables: INITIAL_CAP_TABLES,
     ledgerEntries: INITIAL_LEDGER_ENTRIES,
@@ -84,7 +92,7 @@ export function EcofWorkspaceProvider({ children }) {
     return { ok: true, message: 'Đã lưu ghi chú vào hồ sơ.' };
   };
 
-  const sellPosOrder = (storeCode, cartLines) => {
+  const sellPosOrder = (storeCode, cartLines, shiftKey) => {
     const totalCups = cartLines.reduce((sum, l) => sum + l.qty, 0);
     if (totalCups <= 0) return { ok: false, message: 'Chưa có món nào trong đơn.' };
     const orderRevenue = cartLines.reduce((sum, l) => sum + l.item.priceVnd * l.qty, 0);
@@ -96,38 +104,88 @@ export function EcofWorkspaceProvider({ children }) {
         const used = cartLines.reduce((s, l) => s + (l.item.bom[inv.id] || 0) * l.qty, 0);
         return { ...inv, stockQty: Math.max(0, inv.stockQty - used) };
       }),
-      stores: prev.stores.map((st) =>
-        st.code === storeCode
-          ? { ...st, openShiftCups: st.openShiftCups + totalCups, openShiftRevenueVnd: st.openShiftRevenueVnd + orderRevenue, openShiftCogsVnd: st.openShiftCogsVnd + orderCogs }
-          : st,
-      ),
+      stores: prev.stores.map((raw) => {
+        if (raw.code !== storeCode) return raw;
+        const st = ensureStoreShifts(raw);
+        const targetKey = shiftKey || st.activeShiftKey || 'AFTERNOON';
+        const curSlot = st.shiftsToday[targetKey];
+        const nextSlot = {
+          ...curSlot,
+          status: curSlot.status === 'CLOSED' ? 'CLOSED' : 'OPEN',
+          cups: curSlot.cups + totalCups,
+          revenueVnd: curSlot.revenueVnd + orderRevenue,
+          cogsVnd: (curSlot.cogsVnd || 0) + orderCogs,
+        };
+        return {
+          ...st,
+          activeShiftKey: targetKey,
+          shiftsToday: { ...st.shiftsToday, [targetKey]: nextSlot },
+          openShiftCups: nextSlot.cups,
+          openShiftRevenueVnd: nextSlot.revenueVnd,
+          openShiftCogsVnd: nextSlot.cogsVnd,
+        };
+      }),
     }));
     return { ok: true, message: `Đã thanh toán ${totalCups} ly (${orderRevenue.toLocaleString('vi-VN')} đ) và tự trừ kho BOM.` };
   };
 
-  const closeShiftToMonthlyDraft = (storeCode, actorName) => {
-    const store = state.stores.find((s) => s.code === storeCode);
-    if (!store || store.openShiftCups <= 0) return { ok: false, message: 'Ca hiện tại chưa có doanh thu để chốt.' };
-    const shiftRev = store.openShiftRevenueVnd;
-    const shiftCups = store.openShiftCups;
-
+  const selectPosShift = (storeCode, shiftKey) => {
     setState((prev) => ({
       ...prev,
-      stores: prev.stores.map((s) =>
-        s.code === storeCode
-          ? { ...s, accumulatedCups: s.accumulatedCups + s.openShiftCups, accumulatedRevenueVnd: s.accumulatedRevenueVnd + s.openShiftRevenueVnd, openShiftCups: 0, openShiftRevenueVnd: 0, openShiftCogsVnd: 0 }
-          : s,
-      ),
-      shiftLogs: [
-        { id: `sh-${Date.now()}`, storeCode, shiftName: `Chốt ca ${nowStr().slice(11)}`, staffName: actorName, cups: shiftCups, revenueVnd: shiftRev, status: 'CLOSED', closedAt: nowStr() },
-        ...prev.shiftLogs,
-      ],
+      stores: prev.stores.map((raw) => {
+        if (raw.code !== storeCode) return raw;
+        const st = ensureStoreShifts(raw);
+        const target = st.shiftsToday[shiftKey];
+        if (!target) return st;
+        const nextShifts = { ...st.shiftsToday };
+        if (target.status === 'PENDING') {
+          nextShifts[shiftKey] = { ...target, status: 'OPEN' };
+        }
+        const activeSlot = nextShifts[shiftKey];
+        return {
+          ...st,
+          activeShiftKey: shiftKey,
+          shiftsToday: nextShifts,
+          openShiftCups: activeSlot.status === 'CLOSED' ? 0 : activeSlot.cups,
+          openShiftRevenueVnd: activeSlot.status === 'CLOSED' ? 0 : activeSlot.revenueVnd,
+          openShiftCogsVnd: activeSlot.status === 'CLOSED' ? 0 : activeSlot.cogsVnd,
+        };
+      }),
+    }));
+    return { ok: true, message: 'Đã chuyển ca bán hàng trên quầy POS.' };
+  };
+
+  const reopenPosShift = (storeCode, shiftKey, actorName) => {
+    setState((prev) => ({
+      ...prev,
+      stores: prev.stores.map((raw) => {
+        if (raw.code !== storeCode) return raw;
+        const st = ensureStoreShifts(raw);
+        const slot = st.shiftsToday[shiftKey];
+        if (!slot) return st;
+        const nextSlot = { ...slot, status: 'OPEN', closedAt: null, closedBy: null };
+        return {
+          ...st,
+          activeShiftKey: shiftKey,
+          shiftsToday: { ...st.shiftsToday, [shiftKey]: nextSlot },
+          openShiftCups: nextSlot.cups,
+          openShiftRevenueVnd: nextSlot.revenueVnd,
+          openShiftCogsVnd: nextSlot.cogsVnd,
+        };
+      }),
       auditLogs: [
-        { id: `aud-${Date.now()}`, timestamp: nowStr(), actor: actorName, action: `Chốt ca POS ${storeCode}: +${shiftCups} ly (${shiftRev.toLocaleString('vi-VN')} đ) vào P&L tháng`, evidenceRef: `SHIFT-${storeCode}`, hash: `SHA256:${Math.random().toString(16).slice(2, 8)}...` },
+        { id: `aud-${Date.now()}`, timestamp: nowStr(), actor: actorName || 'Hệ thống', action: `Mở lại ca ${shiftKey} tại ${storeCode} để bán bổ sung`, evidenceRef: `REOPEN-${shiftKey}`, hash: buildAuditHash() },
         ...prev.auditLogs,
       ],
     }));
-    return { ok: true, message: `Đã chốt ca ${shiftCups} ly (${shiftRev.toLocaleString('vi-VN')} đ) sang P&L ${storeCode}.` };
+    return { ok: true, message: 'Đã mở lại ca để tiếp tục ghi nhận đơn hàng.' };
+  };
+
+  const closeShiftToMonthlyDraft = (storeCode, actorName, shiftKey) => {
+    const result = closeStoreShiftSlot(state, storeCode, shiftKey, actorName);
+    if (!result.ok) return { ok: false, message: result.message };
+    setState((prev) => closeStoreShiftSlot(prev, storeCode, shiftKey, actorName).nextState);
+    return { ok: true, message: result.message };
   };
 
   const restockFromHolding = (ingredientId, packCount, actorName) => {
@@ -359,6 +417,8 @@ export function EcofWorkspaceProvider({ children }) {
         addEntityNote,
         createStore,
         sellPosOrder,
+        selectPosShift,
+        reopenPosShift,
         closeShiftToMonthlyDraft,
         restockFromHolding,
         recordInventoryWastage,
