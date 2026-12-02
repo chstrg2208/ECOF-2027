@@ -29,6 +29,11 @@
 | `/governance-ai` (`Approve / Reject`) | `POST /api/v1/governance/approvals/{id}/decide` | `{ decision: "APPROVED" \| "REJECTED" }` | **Bắt buộc kiểm tra `makerUserId != checkerUserId`** và quyền `HOLDING_ADMIN`; nếu `APPROVED`, gọi transaction ghi sổ cái tương ứng. |
 | `/ownership` & `/governance-ai` (`Kiểm tra độc lập`) | `GET /api/v1/governance/independent-audit-export?storeCode=` | Query `storeCode` | Trả trọn bộ JSON (Store, Cap-Table `100%`, Ledger, Approvals, Audit Hash) phục vụ kiểm toán độc lập (Mục 13). |
 | `/dashboard` (`Lộ Trình 36 Tháng & Nguồn thu Holding`) | `GET /api/v1/holding/revenue-summary` | Query optional `month` | Trả 3 dòng nguồn thu Holding (`Phí 5%`, `Biên cung ứng nguyên liệu & thiết bị`, `Cổ tức 60%`) + 7 KPI chiến lược (Mục 9 & 14). |
+| `/dashboard` (`Inline Edit + Property History`) | `PATCH /api/v1/stores/{code}` & `GET /api/v1/stores/{code}/property-history` | `{ managerName, district, avgCupsPerDay }` | Cập nhật trường cửa hàng ngay trong Drawer chi tiết và lưu lịch sử `oldValue -> newValue` theo từng trường. |
+| `/pos-supply` (`3 Ca Sáng/Chiều/Tối`) | `POST /api/v1/stores/{code}/shifts/{shiftKey}/close` & `POST .../reopen` | `{ actorName }` (`shiftKey`: `MORNING \| AFTERNOON \| EVENING`) | Quản lý đủ 3 ca mỗi ngày (`06:30–11:30`, `11:30–17:00`, `17:00–22:00`), hỗ trợ mở bán ca tiếp theo và mở lại ca khi cần. |
+| Mọi bảng CRM (`Filter / Sort / Pagination / CSV`) | Query chuẩn trên mọi `GET` list endpoints | `?search=&sortBy=&sortDir=asc\|desc&page=1&size=10` | Thống nhất tham số lọc đa trường, sắp xếp cột, phân trang và xuất CSV tiếng Việt UTF-8. |
+| `/tasks-docs` (`Công Việc & Nhắc Hạn SLA`) | `GET / POST /api/v1/ops/tasks` & `PATCH /api/v1/ops/tasks/{id}/status` | `{ title, storeCode, priority, taskType, dueDate, relatedEntityCode }` | Quản lý nhắc việc định kỳ ngày 05 (nộp sao kê P&L), ngày 15 (quỹ 30% & phí 5%) và chuyển trạng thái Kanban/List. |
+| `/tasks-docs` (`Thư Viện Chứng Từ & Ghi chú`) | `GET / POST /api/v1/ops/documents` & `PATCH /api/v1/notes/{id}/pin` | `{ fileName, category, storeCode, expiryDate }` | Lưu trữ Hợp đồng, Giấy phép VSATTP (cảnh báo sắp hết hạn), Sao kê P&L và ghim Note quan trọng trên hồ sơ. |
 
 ---
 
@@ -54,6 +59,7 @@
 | `/academy-cell` (`Kanban Tách Xe`) | `GET /api/v1/replications` & `POST /api/v1/replications` | `{ motherStoreCode, title, successorName, storeFormat, capitalVnd }` | **Chống đa cấp (`Mục 10`):** Từ chối tạo nếu xe mẹ `< 62 ly/ngày`. |
 | `/academy-cell` (`Bước tiếp`) | `POST /api/v1/replications/{id}/advance` | `{}` | Chặn chuyển qua `SITE_UNDERWRITING` nếu chưa có kế nhiệm `8/8`; chỉ mở `mentorBonusUnlocked` khi cả 2 xe đều đạt KPI vận hành thật. |
 | `/governance-ai` (`AI Advisor`) | `POST /api/v1/stores/{code}/ai-advisor/query` | `{ question }` | Read-Only AI tổng hợp dữ liệu xe dưới `62 ly`, SKU chạm ngưỡng, quỹ `30%` và xe đủ điều kiện tách tế bào (tuyệt đối không có quyền ghi DB). |
+| `Top Header` (`CommHub Drawer`) | `GET / POST /api/v1/comm/messages` & `POST /api/v1/comm/messages/{id}/convert-task` | `{ channel, text }` (`@M1-HCM-001`, `@TK-2601`) | Kênh trao đổi điều hành 3 channel; tự phân tích tag `@M...` / `@TK-...` để chuyển tin nhắn thành `OpsTask` ưu tiên `HIGH`. |
 
 ---
 

@@ -3,11 +3,13 @@ import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Bell,
   BookOpen,
+  ClipboardCheck,
   Coffee,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   PieChart,
   RotateCcw,
   Search,
@@ -19,11 +21,13 @@ import {
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
 import CommandPaletteModal from '../components/CommandPaletteModal';
+import CommHubDrawer from '../components/CommHubDrawer';
 
 export default function EcofShellLayout() {
   const { activeKey, setActiveKey, activeProfile, profiles, activeStoreCode, setActiveStoreCode, isAuthenticated, authMode, logout } = useRoleDemo();
-  const { stores, inventory, approvals, apiOnline, resetDemoWorkspace } = useEcofWorkspace();
+  const { stores, inventory, approvals, opsTasks = [], commMessages = [], apiOnline, resetDemoWorkspace } = useEcofWorkspace();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [commOpen, setCommOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -63,6 +67,7 @@ export default function EcofShellLayout() {
   const currentStore = stores.find((s) => s.code === activeStoreCode) || stores[0];
   const pendingCount = approvals.filter((a) => a.status === 'PENDING').length;
   const lowStockCount = inventory.filter((i) => i.stockQty <= i.minAlertQty).length;
+  const urgentTaskCount = opsTasks.filter((t) => (t.priority === 'URGENT' || t.priority === 'HIGH') && t.status !== 'COMPLETED').length;
   const totalAlerts = pendingCount + lowStockCount;
 
   const navItems = [
@@ -72,6 +77,7 @@ export default function EcofShellLayout() {
     { to: '/ownership', label: 'Cap-Table & Ví Cổ Phần', icon: PieChart },
     { to: '/academy-cell', label: 'Academy & Nhân Bản Xe', icon: GraduationCap },
     { to: '/governance-ai', label: 'Phê Duyệt & AI Advisor', icon: ShieldCheck, badge: pendingCount > 0 ? pendingCount : null },
+    { to: '/tasks-docs', label: 'Công Việc & Hồ Sơ Pháp Lý', icon: ClipboardCheck, badge: urgentTaskCount > 0 ? urgentTaskCount : null },
     { to: '/guide', label: 'Hướng Dẫn Sử Dụng', icon: BookOpen },
   ];
 
@@ -136,6 +142,16 @@ export default function EcofShellLayout() {
         </button>
 
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setCommOpen(true)}
+            title="Kênh trao đổi CommHub & Giao việc nhanh"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+          >
+            <MessageSquare className="h-3.5 w-3.5 text-sky-700" />
+            <span className="hidden md:inline">CommHub</span>
+            <span className="num rounded bg-white px-1 text-[10px] font-bold text-sky-700">{commMessages.length}</span>
+          </button>
           <Link
             to="/guide"
             title="Hướng Dẫn Sử Dụng"
@@ -347,6 +363,7 @@ export default function EcofShellLayout() {
       </div>
 
       <CommandPaletteModal open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <CommHubDrawer open={commOpen} onClose={() => setCommOpen(false)} />
 
       {shellToast && (
         <div role="status" className="animate-toast-in fixed right-4 bottom-4 z-50 rounded-xl bg-[#0A1628] px-4 py-2.5 text-xs font-semibold text-white shadow-lg">

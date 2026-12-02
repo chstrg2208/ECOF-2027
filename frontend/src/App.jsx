@@ -9,6 +9,7 @@ import OwnershipWalletPage from './pages/OwnershipWalletPage';
 import AcademyAndCellPage from './pages/AcademyAndCellPage';
 import GovernanceAndAiPage from './pages/GovernanceAndAiPage';
 import OnboardingGuidePage from './pages/OnboardingGuidePage';
+import TasksAndDocumentsPage from './pages/TasksAndDocumentsPage';
 import LoginPage from './pages/LoginPage';
 import LandingPage from './pages/LandingPage';
 
@@ -27,6 +28,7 @@ export default function App() {
               <Route path="ownership" element={<OwnershipWalletPage />} />
               <Route path="academy-cell" element={<AcademyAndCellPage />} />
               <Route path="governance-ai" element={<GovernanceAndAiPage />} />
+              <Route path="tasks-docs" element={<TasksAndDocumentsPage />} />
               <Route path="guide" element={<OnboardingGuidePage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

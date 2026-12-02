@@ -5,8 +5,10 @@ import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
 import { ensureStoreShifts } from '../context/ecofWorkspaceActions';
+import { CrmTablePagination, SortableTh } from '../components/CrmTableControls';
 import PosThreeShiftPanel from '../components/PosThreeShiftPanel';
 import SavedViewTabs from '../components/SavedViewTabs';
+import { exportRowsToCsv, paginateRows, sortRows } from '../utils/crmTableUtils';
 
 const SHIFT_SLOT_STYLE = {
   MORNING: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -25,12 +27,15 @@ export default function PosAndSupplyPage() {
     stores,
     inventory,
     shiftLogs,
+    customSavedViews = {},
     sellPosOrder,
     selectPosShift,
     reopenPosShift,
     closeShiftToMonthlyDraft,
     restockFromHolding,
     recordInventoryWastage,
+    saveCustomView,
+    deleteCustomView,
   } = useEcofWorkspace();
 
   const [view, setView] = useState('pos');
@@ -42,6 +47,10 @@ export default function PosAndSupplyPage() {
   const [supplyCategory, setSupplyCategory] = useState('ALL');
   const [supplyStockFilter, setSupplyStockFilter] = useState('ALL');
   const [supplyUnitFilter, setSupplyUnitFilter] = useState('ALL');
+  const [activeCustomId, setActiveCustomId] = useState(null);
+  const [sortConfig, setSortConfig] = useState({ key: 'closedAt', dir: 'desc' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [cart, setCart] = useState([]);
   const [toast, setToast] = useState(null);
 
@@ -106,6 +115,54 @@ export default function PosAndSupplyPage() {
     setSupplyCategory('ALL');
     setSupplyStockFilter('ALL');
     setSupplyUnitFilter('ALL');
+    setActiveCustomId(null);
+    setPage(1);
+  };
+
+  const toggleSort = (key) => {
+    setSortConfig((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+    setPage(1);
+  };
+
+  const sortedShifts = sortRows(filteredShifts, sortConfig);
+  const pagedShifts = paginateRows(sortedShifts, page, pageSize);
+
+  const sortedInventory = sortRows(filteredInventory, sortConfig);
+  const pagedInventory = paginateRows(sortedInventory, page, pageSize);
+
+  const handleExportCsv = () => {
+    if (view === 'shifts') {
+      exportRowsToCsv(
+        'ecof-lich-su-chot-ca.csv',
+        [
+          { header: 'STT', accessor: (_, i) => i + 1 },
+          { header: 'Cửa hàng', accessor: 'storeCode' },
+          { header: 'Khung ca', accessor: 'shiftName' },
+          { header: 'Nhân sự chốt ca', accessor: 'staffName' },
+          { header: 'Số ly', accessor: 'cups' },
+          { header: 'Doanh thu P&L (VNĐ)', accessor: 'revenueVnd' },
+          { header: 'Thời gian chốt', accessor: 'closedAt' },
+        ],
+        sortedShifts,
+      );
+      setToast({ ok: true, message: `Đã xuất ${sortedShifts.length} ca bán ra file CSV.` });
+    } else if (view === 'supply') {
+      exportRowsToCsv(
+        'ecof-kho-bom-holding.csv',
+        [
+          { header: 'STT', accessor: (_, i) => i + 1 },
+          { header: 'SKU', accessor: 'sku' },
+          { header: 'Tên nguyên liệu', accessor: 'name' },
+          { header: 'Phân loại', accessor: (r) => INVENTORY_CAT_LABEL[r.category] || r.category },
+          { header: 'Tồn kho', accessor: 'stockQty' },
+          { header: 'Đơn vị', accessor: 'unit' },
+          { header: 'Giá công khai (VNĐ)', accessor: 'packPriceVnd' },
+          { header: 'Phiên bản giá', accessor: 'catalogVersion' },
+        ],
+        sortedInventory,
+      );
+      setToast({ ok: true, message: `Đã xuất ${sortedInventory.length} mã vật tư ra file CSV.` });
+    }
   };
 
   const cartTotal = cart.reduce((s, l) => s + l.item.priceVnd * l.qty, 0);
@@ -206,9 +263,36 @@ export default function PosAndSupplyPage() {
       <SavedViewTabs
         views={views}
         activeView={view}
-        onSelectView={setView}
+        onSelectView={(k) => {
+          setView(k);
+          setActiveCustomId(null);
+          setPage(1);
+          setSortConfig({ key: k === 'supply' ? 'stockQty' : 'closedAt', dir: k === 'supply' ? 'asc' : 'desc' });
+        }}
+        customViews={customSavedViews.pos || []}
+        activeCustomViewId={activeCustomId}
+        onApplyCustomView={(cv) => {
+          const s = cv.snapshot || {};
+          if (s.view) setView(s.view);
+          setShiftStoreFilter(s.shiftStoreFilter || 'ALL');
+          setShiftSlotFilter(s.shiftSlotFilter || 'ALL');
+          setSupplyCategory(s.supplyCategory || 'ALL');
+          setSupplyStockFilter(s.supplyStockFilter || 'ALL');
+          setSearch(s.search || '');
+          setActiveCustomId(cv.id);
+          setPage(1);
+        }}
+        onSaveCustomView={(name) => {
+          const res = saveCustomView('pos', name, { view, shiftStoreFilter, shiftSlotFilter, supplyCategory, supplyStockFilter, search });
+          if (res.ok) setActiveCustomId(res.id);
+          setToast(res);
+        }}
+        onDeleteCustomView={(id) => {
+          deleteCustomView('pos', id);
+          if (activeCustomId === id) setActiveCustomId(null);
+        }}
         searchValue={search}
-        onSearchChange={setSearch}
+        onSearchChange={(v) => { setSearch(v); setPage(1); }}
         searchPlaceholder={
           view === 'pos'
             ? 'Tìm tên đồ uống...'
@@ -217,6 +301,7 @@ export default function PosAndSupplyPage() {
               : 'Tìm mã SKU, tên nguyên liệu...'
         }
         filters={activeFilters}
+        onExportCsv={view === 'pos' ? undefined : handleExportCsv}
         onResetFilters={resetAllFilters}
         resultCount={currentResultCount}
         totalCount={currentTotalCount}
@@ -352,16 +437,16 @@ export default function PosAndSupplyPage() {
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
                   <th className="w-10 px-3 py-3 text-center">#</th>
-                  <th className="px-4 py-3">Cửa hàng</th>
-                  <th className="px-4 py-3">Khung ca bán</th>
-                  <th className="px-4 py-3">Nhân sự chốt ca</th>
-                  <th className="px-4 py-3 text-right">Số ly</th>
-                  <th className="px-4 py-3 text-right">Doanh thu đã đẩy P&L</th>
-                  <th className="px-4 py-3">Thời gian chốt</th>
+                  <SortableTh label="Cửa hàng" sortKey="storeCode" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Khung ca bán" sortKey="shiftSlot" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Nhân sự chốt ca" sortKey="staffName" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Số ly" sortKey="cups" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                  <SortableTh label="Doanh thu đã đẩy P&L" sortKey="revenueVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                  <SortableTh label="Thời gian chốt" sortKey="closedAt" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredShifts.length === 0 ? (
+                {pagedShifts.items.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
                       Không tìm thấy ca bán phù hợp.{' '}
@@ -371,9 +456,9 @@ export default function PosAndSupplyPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredShifts.map((sh, idx) => (
+                  pagedShifts.items.map((sh, idx) => (
                     <tr key={sh.id} className="hover:bg-slate-50">
-                      <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                      <td className="num px-3 py-3 text-center text-slate-400">{pagedShifts.startIndex + idx}</td>
                       <td className="px-4 py-3 font-mono font-bold text-sky-700">{sh.storeCode}</td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${SHIFT_SLOT_STYLE[sh.shiftSlot] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
@@ -390,6 +475,7 @@ export default function PosAndSupplyPage() {
               </tbody>
             </table>
           </div>
+          <CrmTablePagination page={pagedShifts.page} pageSize={pagedShifts.pageSize} totalItems={pagedShifts.totalItems} onPageChange={setPage} onPageSizeChange={setPageSize} />
         </div>
       )}
 
@@ -405,18 +491,18 @@ export default function PosAndSupplyPage() {
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
                   <th className="w-10 px-3 py-3 text-center">#</th>
-                  <th className="px-4 py-3">SKU</th>
-                  <th className="px-4 py-3">Nguyên liệu / Bao bì</th>
-                  <th className="px-3 py-3">Phân loại</th>
-                  <th className="px-4 py-3 text-right">Tồn kho</th>
-                  <th className="px-4 py-3 text-right">Ngưỡng tối thiểu</th>
-                  <th className="px-4 py-3">Giá Holding công khai</th>
+                  <SortableTh label="SKU" sortKey="sku" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Nguyên liệu / Bao bì" sortKey="name" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Phân loại" sortKey="category" sortConfig={sortConfig} onSort={toggleSort} className="px-3 py-3" />
+                  <SortableTh label="Tồn kho" sortKey="stockQty" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                  <SortableTh label="Ngưỡng tối thiểu" sortKey="minAlertQty" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                  <SortableTh label="Giá Holding công khai" sortKey="packPriceVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
                   <th className="px-4 py-3">Phiên bản giá</th>
                   <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredInventory.length === 0 ? (
+                {pagedInventory.items.length === 0 ? (
                   <tr>
                     <td colSpan="9" className="px-4 py-8 text-center text-xs text-slate-500">
                       Không tìm thấy nguyên liệu/thiết bị khớp bộ lọc.{' '}
@@ -426,11 +512,11 @@ export default function PosAndSupplyPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredInventory.map((inv, idx) => {
+                  pagedInventory.items.map((inv, idx) => {
                     const low = inv.stockQty <= inv.minAlertQty;
                     return (
                       <tr key={inv.id} className="hover:bg-slate-50">
-                        <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                        <td className="num px-3 py-3 text-center text-slate-400">{pagedInventory.startIndex + idx}</td>
                         <td className="px-4 py-3 font-mono font-bold text-slate-700">{inv.sku}</td>
                         <td className="px-4 py-3 font-semibold text-slate-900">{inv.name}</td>
                         <td className="px-3 py-3">
@@ -473,6 +559,7 @@ export default function PosAndSupplyPage() {
               </tbody>
             </table>
           </div>
+          <CrmTablePagination page={pagedInventory.page} pageSize={pagedInventory.pageSize} totalItems={pagedInventory.totalItems} onPageChange={setPage} onPageSizeChange={setPageSize} />
         </div>
       )}
     </div>

@@ -3,8 +3,10 @@ import { AlertTriangle, CheckCircle2, Printer, RotateCcw, Send } from 'lucide-re
 import { calculatePnlFallback, formatVnd, simulatePnl } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import { CrmTablePagination, SortableTh } from '../components/CrmTableControls';
 import PrintableVoucherModal from '../components/PrintableVoucherModal';
 import SavedViewTabs from '../components/SavedViewTabs';
+import { exportRowsToCsv, paginateRows, sortRows } from '../utils/crmTableUtils';
 
 const DEFAULT_PARAMS = {
   cupsPerDay: 100,
@@ -36,6 +38,9 @@ export default function PnlWaterfallPage() {
   const [legalFilter, setLegalFilter] = useState('ALL');
   const [breakEvenFilter, setBreakEvenFilter] = useState('ALL');
   const [managerFilter, setManagerFilter] = useState('ALL');
+  const [sortConfig, setSortConfig] = useState({ key: 'accumulatedRevenueVnd', dir: 'desc' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [params, setParams] = useState(DEFAULT_PARAMS);
   const [result, setResult] = useState(() => calculatePnlFallback(DEFAULT_PARAMS));
   const [apiSource, setApiSource] = useState('offline-calc');
@@ -200,7 +205,29 @@ export default function PnlWaterfallPage() {
               ]
             : []
         }
-        onResetFilters={view === 'portfolio' ? resetPortfolioFilters : undefined}
+        onResetFilters={view === 'portfolio' ? () => { resetPortfolioFilters(); setPage(1); } : undefined}
+        onExportCsv={
+          view === 'portfolio'
+            ? () => {
+                exportRowsToCsv(
+                  'ecof-pnl-12-cua-hang.csv',
+                  [
+                    { header: 'STT', accessor: (_, i) => i + 1 },
+                    { header: 'Mã cửa hàng', accessor: 'code' },
+                    { header: 'Tên cửa hàng', accessor: 'name' },
+                    { header: 'Quản lý', accessor: 'managerName' },
+                    { header: 'Mô hình', accessor: (r) => FORMAT_LABELS[r.storeFormat] || r.storeFormat },
+                    { header: 'Ly/ngày', accessor: 'avgCupsPerDay' },
+                    { header: 'Doanh thu lũy kế (VNĐ)', accessor: 'accumulatedRevenueVnd' },
+                    { header: 'Lương cứng (VNĐ)', accessor: 'laborCostVnd' },
+                    { header: 'Quỹ dự phòng (VNĐ)', accessor: 'reserveFundBalanceVnd' },
+                  ],
+                  sortRows(filteredStores, sortConfig),
+                );
+                setToast({ ok: true, message: `Đã xuất P&L của ${filteredStores.length} cửa hàng ra file CSV.` });
+              }
+            : undefined
+        }
         resultCount={view === 'portfolio' ? filteredStores.length : undefined}
         totalCount={view === 'portfolio' ? stores.length : undefined}
       />
@@ -332,23 +359,31 @@ export default function PnlWaterfallPage() {
           </div>
         </div>
       ) : (
+        (() => {
+          const sortedPortfolio = sortRows(filteredStores, sortConfig);
+          const pagedPortfolio = paginateRows(sortedPortfolio, page, pageSize);
+          const toggleSort = (key) => {
+            setSortConfig((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+            setPage(1);
+          };
+          return (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
                   <th className="w-10 px-3 py-3 text-center">#</th>
-                  <th className="px-4 py-3">Cửa hàng</th>
-                  <th className="px-3 py-3">Loại hình / Pháp lý</th>
-                  <th className="px-4 py-3 text-right">Ly/ngày</th>
-                  <th className="px-4 py-3 text-right">Doanh thu lũy kế</th>
-                  <th className="px-4 py-3 text-right">Lương cứng</th>
-                  <th className="px-4 py-3 text-right">Quỹ dự phòng</th>
+                  <SortableTh label="Cửa hàng" sortKey="code" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Loại hình / Pháp lý" sortKey="storeFormat" sortConfig={sortConfig} onSort={toggleSort} className="px-3 py-3" />
+                  <SortableTh label="Ly/ngày" sortKey="avgCupsPerDay" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                  <SortableTh label="Doanh thu lũy kế" sortKey="accumulatedRevenueVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                  <SortableTh label="Lương cứng" sortKey="laborCostVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                  <SortableTh label="Quỹ dự phòng" sortKey="reserveFundBalanceVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
                   <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredStores.length === 0 ? (
+                {pagedPortfolio.items.length === 0 ? (
                   <tr>
                     <td colSpan="8" className="px-4 py-8 text-center text-xs text-slate-500">
                       Không tìm thấy cửa hàng khớp bộ lọc.{' '}
@@ -358,9 +393,9 @@ export default function PnlWaterfallPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredStores.map((s, idx) => (
+                  pagedPortfolio.items.map((s, idx) => (
                     <tr key={s.code} className="hover:bg-slate-50">
-                      <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                      <td className="num px-3 py-3 text-center text-slate-400">{pagedPortfolio.startIndex + idx}</td>
                       <td className="px-4 py-3">
                         <span className="font-mono font-bold text-sky-700">{s.code}</span> · <strong className="text-slate-900">{s.name}</strong>
                         <div className="text-[11px] text-slate-400">Quản lý: {s.managerName}</div>
@@ -388,7 +423,10 @@ export default function PnlWaterfallPage() {
               </tbody>
             </table>
           </div>
+          <CrmTablePagination page={pagedPortfolio.page} pageSize={pagedPortfolio.pageSize} totalItems={pagedPortfolio.totalItems} onPageChange={setPage} onPageSizeChange={setPageSize} />
         </div>
+          );
+        })()
       )}
 
       <PrintableVoucherModal

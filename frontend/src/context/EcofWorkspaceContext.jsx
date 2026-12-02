@@ -10,6 +10,12 @@ import {
   INITIAL_STAFF_ACADEMY,
 } from '../data/ecofExtendedSeed';
 import {
+  INITIAL_COMM_MESSAGES,
+  INITIAL_ENTITY_FILES,
+  INITIAL_OPS_TASKS,
+  INITIAL_PROPERTY_HISTORY,
+} from '../data/ecofOpsSeed';
+import {
   applyApprovedEquityEffects,
   buildAuditHash,
   buildNewStoreAndCapTable,
@@ -18,8 +24,17 @@ import {
   ensureStoreShifts,
   nowTimestamp,
 } from './ecofWorkspaceActions';
+import {
+  addEntityFileState,
+  convertMessageToTaskState,
+  createOpsTaskState,
+  sendCommMessageState,
+  togglePinNoteState,
+  updateOpsTaskStatusState,
+  updateStorePropertiesState,
+} from './ecofOpsActions';
 
-const STORAGE_KEY = 'ecof_2027_workspace_v4';
+const STORAGE_KEY = 'ecof_2027_workspace_v5';
 
 function createInitialState() {
   return {
@@ -32,6 +47,11 @@ function createInitialState() {
     approvals: INITIAL_APPROVALS,
     auditLogs: INITIAL_AUDIT_LOGS,
     shiftLogs: INITIAL_SHIFT_LOGS,
+    opsTasks: INITIAL_OPS_TASKS,
+    entityFiles: INITIAL_ENTITY_FILES,
+    commMessages: INITIAL_COMM_MESSAGES,
+    propertyHistory: INITIAL_PROPERTY_HISTORY,
+    customSavedViews: {},
     entityNotes: {
       'M1-HCM-001': [
         { id: 'n-1', pinned: true, author: 'Nguyễn Hoàng Nam', time: '2026-11-28 08:15', text: 'Xe M1 Nguyễn Huệ duy trì ổn định 100 ly/ngày, vượt mốc hòa vốn 62 ly/ngày.' },
@@ -408,6 +428,83 @@ export function EcofWorkspaceProvider({ children }) {
     return { ok: true, message: `Đã tạo và tải gói kiểm toán độc lập ecof-independent-audit-${bundle.store?.code}.json (${bundle.ledgerEntries.length} bút toán).` };
   };
 
+  const togglePinEntityNote = (entityKey, noteId) => {
+    setState((prev) => togglePinNoteState(prev, entityKey, noteId));
+    return { ok: true, message: 'Đã cập nhật trạng thái ghim ghi chú.' };
+  };
+
+  const updateStoreInline = (storeCode, patch, actorName) => {
+    const res = updateStorePropertiesState(state, storeCode, patch, actorName);
+    if (!res.ok) return { ok: false, message: res.message };
+    setState((prev) => updateStorePropertiesState(prev, storeCode, patch, actorName).nextState);
+    return { ok: true, message: res.message };
+  };
+
+  const createOpsTask = (input, actorName) => {
+    const res = createOpsTaskState(state, input, actorName);
+    if (!res.ok) return { ok: false, message: res.message };
+    setState((prev) => createOpsTaskState(prev, input, actorName).nextState);
+    return { ok: true, taskCode: res.taskCode, message: res.message };
+  };
+
+  const updateOpsTaskStatus = (taskId, nextStatus, actorName) => {
+    const res = updateOpsTaskStatusState(state, taskId, nextStatus, actorName);
+    if (!res.ok) return { ok: false, message: res.message };
+    setState((prev) => updateOpsTaskStatusState(prev, taskId, nextStatus, actorName).nextState);
+    return { ok: true, message: res.message };
+  };
+
+  const addEntityDocument = (input, actorName) => {
+    const res = addEntityFileState(state, input, actorName);
+    if (!res.ok) return { ok: false, message: res.message };
+    setState((prev) => addEntityFileState(prev, input, actorName).nextState);
+    return { ok: true, message: res.message };
+  };
+
+  const sendCommMessage = (payload, actorProfile) => {
+    const res = sendCommMessageState(state, payload, actorProfile);
+    if (!res.ok) return { ok: false, message: res.message };
+    setState((prev) => sendCommMessageState(prev, payload, actorProfile).nextState);
+    return { ok: true, message: res.message };
+  };
+
+  const convertCommMessageToTask = (messageId, actorProfile) => {
+    const res = convertMessageToTaskState(state, messageId, actorProfile);
+    if (!res.ok) return { ok: false, message: res.message, taskCode: res.taskCode };
+    setState((prev) => convertMessageToTaskState(prev, messageId, actorProfile).nextState);
+    return { ok: true, taskCode: res.taskCode, message: res.message };
+  };
+
+  const saveCustomView = (pageKey, label, snapshot) => {
+    const clean = (label || '').trim();
+    if (!clean) return { ok: false, message: 'Vui lòng nhập tên bộ lọc muốn lưu.' };
+    const id = `cv-${Date.now()}`;
+    setState((prev) => {
+      const existing = prev.customSavedViews?.[pageKey] || [];
+      return {
+        ...prev,
+        customSavedViews: {
+          ...prev.customSavedViews,
+          [pageKey]: [...existing, { id, label: clean, snapshot }],
+        },
+      };
+    });
+    return { ok: true, id, message: `Đã lưu View "${clean}".` };
+  };
+
+  const deleteCustomView = (pageKey, viewId) => {
+    setState((prev) => {
+      const existing = prev.customSavedViews?.[pageKey] || [];
+      return {
+        ...prev,
+        customSavedViews: {
+          ...prev.customSavedViews,
+          [pageKey]: existing.filter((v) => v.id !== viewId),
+        },
+      };
+    });
+  };
+
   return (
     <EcofWorkspaceContext.Provider
       value={{
@@ -415,6 +512,15 @@ export function EcofWorkspaceProvider({ children }) {
         apiOnline,
         resetDemoWorkspace,
         addEntityNote,
+        togglePinEntityNote,
+        updateStoreInline,
+        createOpsTask,
+        updateOpsTaskStatus,
+        addEntityDocument,
+        sendCommMessage,
+        convertCommMessageToTask,
+        saveCustomView,
+        deleteCustomView,
         createStore,
         sellPosOrder,
         selectPosShift,

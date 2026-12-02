@@ -3,11 +3,13 @@ import { Download, Eye, Lock, Printer, QrCode, Scale, Send, ShieldAlert, Unlock 
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import { CrmTablePagination, SortableTh } from '../components/CrmTableControls';
 import DilutionAndVestingPanel from '../components/DilutionAndVestingPanel';
 import PrintableVoucherModal from '../components/PrintableVoucherModal';
 import SavedViewTabs from '../components/SavedViewTabs';
 import SlideOverDrawer from '../components/SlideOverDrawer';
 import VietQrPaymentModal from '../components/VietQrPaymentModal';
+import { exportRowsToCsv, paginateRows, sortRows } from '../utils/crmTableUtils';
 
 const HOLDER_BAR_COLORS = {
   HOLDING_COMPANY: 'bg-[#0A1628]',
@@ -43,7 +45,7 @@ const MECHANISM_LABELS = {
 
 export default function OwnershipWalletPage() {
   const { activeProfile, activeStoreCode } = useRoleDemo();
-  const { stores, capTables, ledgerEntries, submitApprovalProposal, exportStoreAuditBundle } = useEcofWorkspace();
+  const { stores, capTables, ledgerEntries, customSavedViews = {}, submitApprovalProposal, exportStoreAuditBundle, saveCustomView, deleteCustomView } = useEcofWorkspace();
 
   const [view, setView] = useState('captable');
   const [search, setSearch] = useState('');
@@ -52,6 +54,10 @@ export default function OwnershipWalletPage() {
   const [ledgerStoreFilter, setLedgerStoreFilter] = useState('ALL');
   const [ledgerMechFilter, setLedgerMechFilter] = useState('ALL');
   const [ledgerSignFilter, setLedgerSignFilter] = useState('ALL');
+  const [activeCustomId, setActiveCustomId] = useState(null);
+  const [sortConfig, setSortConfig] = useState({ key: 'vestedPercentage', dir: 'desc' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [mechanism, setMechanism] = useState('DIRECT_INVESTMENT');
   const [pctAmount, setPctAmount] = useState(1);
   const [withMatching, setWithMatching] = useState(false);
@@ -95,6 +101,52 @@ export default function OwnershipWalletPage() {
     setLedgerStoreFilter('ALL');
     setLedgerMechFilter('ALL');
     setLedgerSignFilter('ALL');
+    setActiveCustomId(null);
+    setPage(1);
+  };
+
+  const toggleSort = (key) => {
+    setSortConfig((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+    setPage(1);
+  };
+
+  const sortedAccounts = sortRows(filteredAccounts, sortConfig);
+  const sortedLedger = sortRows(filteredLedger, sortConfig);
+  const pagedLedger = paginateRows(sortedLedger, page, pageSize);
+
+  const handleExportCsv = () => {
+    if (view === 'captable') {
+      exportRowsToCsv(
+        `ecof-captable-${activeStore.code}.csv`,
+        [
+          { header: 'STT', accessor: (_, i) => i + 1 },
+          { header: 'Chủ thể sở hữu', accessor: 'holderLabel' },
+          { header: 'Nhóm cổ đông', accessor: (r) => HOLDER_TYPE_LABELS[r.holderType] || r.holderType },
+          { header: 'Đã Vest (%)', accessor: 'vestedPercentage' },
+          { header: 'Chờ Vest (%)', accessor: 'unvestedPercentage' },
+          { header: 'Giá trị ước tính (VNĐ)', accessor: (r) => Math.round((activeStore.currentValuationVnd * r.vestedPercentage) / 100) },
+          { header: 'Lợi nhuận đã nhận (VNĐ)', accessor: 'totalProfitReceivedVnd' },
+        ],
+        sortedAccounts,
+      );
+      setToast({ ok: true, message: `Đã xuất Cap-Table ${activeStore.code} ra file CSV.` });
+    } else if (view === 'ledger') {
+      exportRowsToCsv(
+        'ecof-so-cai-giao-dich.csv',
+        [
+          { header: 'STT', accessor: (_, i) => i + 1 },
+          { header: 'Ngày', accessor: 'date' },
+          { header: 'Cửa hàng', accessor: 'storeCode' },
+          { header: 'Cơ chế', accessor: (r) => MECHANISM_LABELS[r.mechanism] || r.mechanism },
+          { header: 'Nhân sự', accessor: 'actor' },
+          { header: 'Biến động Vested (%)', accessor: 'deltaVestedPct' },
+          { header: 'Giá trị tiền (VNĐ)', accessor: 'cashVnd' },
+          { header: 'Chứng từ', accessor: 'evidenceRef' },
+        ],
+        sortedLedger,
+      );
+      setToast({ ok: true, message: `Đã xuất ${sortedLedger.length} bút toán sổ cái ra file CSV.` });
+    }
   };
 
   const cashNeeded = Math.round((activeStore.currentValuationVnd * pctAmount) / 100);
@@ -171,7 +223,38 @@ export default function OwnershipWalletPage() {
           { key: 'protection', label: 'Vesting, Mua Lại & Chống Pha Loãng' },
         ]}
         activeView={view}
-        onSelectView={setView}
+        onSelectView={(k) => {
+          setView(k);
+          setActiveCustomId(null);
+          setPage(1);
+          setSortConfig({ key: k === 'ledger' ? 'date' : 'vestedPercentage', dir: 'desc' });
+        }}
+        customViews={customSavedViews.ownership || []}
+        activeCustomViewId={activeCustomId}
+        onApplyCustomView={(cv) => {
+          const s = cv.snapshot || {};
+          if (s.view) setView(s.view);
+          setLedgerStoreFilter(s.ledgerStoreFilter || 'ALL');
+          setLedgerMechFilter(s.ledgerMechFilter || 'ALL');
+          setHolderGroupFilter(s.holderGroupFilter || 'ALL');
+          setSearch(s.search || '');
+          setActiveCustomId(cv.id);
+          setPage(1);
+        }}
+        onSaveCustomView={
+          view === 'captable' || view === 'ledger'
+            ? (name) => {
+                const res = saveCustomView('ownership', name, { view, ledgerStoreFilter, ledgerMechFilter, holderGroupFilter, search });
+                if (res.ok) setActiveCustomId(res.id);
+                setToast(res);
+              }
+            : undefined
+        }
+        onDeleteCustomView={(id) => {
+          deleteCustomView('ownership', id);
+          if (activeCustomId === id) setActiveCustomId(null);
+        }}
+        onExportCsv={view === 'captable' || view === 'ledger' ? handleExportCsv : undefined}
         searchValue={view === 'captable' || view === 'ledger' ? search : null}
         onSearchChange={view === 'captable' || view === 'ledger' ? setSearch : null}
         searchPlaceholder={
@@ -288,17 +371,17 @@ export default function OwnershipWalletPage() {
                 <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                   <tr>
                     <th className="w-10 px-3 py-3 text-center">#</th>
-                    <th className="px-4 py-3">Chủ thể sở hữu</th>
-                    <th className="px-4 py-3">Nhóm cổ đông</th>
-                    <th className="px-4 py-3 text-right">Đã Vest</th>
-                    <th className="px-4 py-3 text-right">Chờ Vest</th>
+                    <SortableTh label="Chủ thể sở hữu" sortKey="holderLabel" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                    <SortableTh label="Nhóm cổ đông" sortKey="holderType" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                    <SortableTh label="Đã Vest" sortKey="vestedPercentage" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                    <SortableTh label="Chờ Vest" sortKey="unvestedPercentage" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
                     <th className="px-4 py-3 text-right">Giá trị ước tính</th>
-                    <th className="px-4 py-3 text-right">Lợi nhuận đã nhận</th>
+                    <SortableTh label="Lợi nhuận đã nhận" sortKey="totalProfitReceivedVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
                     <th className="px-4 py-3 text-right">Chi tiết</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredAccounts.length === 0 ? (
+                  {sortedAccounts.length === 0 ? (
                     <tr>
                       <td colSpan="8" className="px-4 py-8 text-center text-xs text-slate-500">
                         Không có cổ đông khớp bộ lọc hiện tại.{' '}
@@ -308,7 +391,7 @@ export default function OwnershipWalletPage() {
                       </td>
                     </tr>
                   ) : (
-                    filteredAccounts.map((acc, idx) => (
+                    sortedAccounts.map((acc, idx) => (
                       <tr
                         key={acc.id}
                         onClick={() =>
@@ -361,17 +444,17 @@ export default function OwnershipWalletPage() {
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
                   <th className="w-10 px-3 py-3 text-center">#</th>
-                  <th className="px-4 py-3">Ngày</th>
-                  <th className="px-4 py-3">Cửa hàng</th>
-                  <th className="px-4 py-3">Cơ chế ghi nhận</th>
-                  <th className="px-4 py-3">Nhân sự</th>
-                  <th className="px-4 py-3 text-right">Biến động Vested</th>
-                  <th className="px-4 py-3 text-right">Giá trị tiền</th>
+                  <SortableTh label="Ngày" sortKey="date" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Cửa hàng" sortKey="storeCode" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Cơ chế ghi nhận" sortKey="mechanism" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Nhân sự" sortKey="actor" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Biến động Vested" sortKey="deltaVestedPct" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                  <SortableTh label="Giá trị tiền" sortKey="cashVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
                   <th className="px-4 py-3">Chứng từ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredLedger.length === 0 ? (
+                {pagedLedger.items.length === 0 ? (
                   <tr>
                     <td colSpan="8" className="px-4 py-8 text-center text-xs text-slate-500">
                       Không có bút toán khớp bộ lọc.{' '}
@@ -381,9 +464,9 @@ export default function OwnershipWalletPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredLedger.map((e, idx) => (
+                  pagedLedger.items.map((e, idx) => (
                     <tr key={e.id} className="hover:bg-slate-50">
-                      <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                      <td className="num px-3 py-3 text-center text-slate-400">{pagedLedger.startIndex + idx}</td>
                       <td className="num px-4 py-3 text-slate-500">{e.date}</td>
                       <td className="px-4 py-3 font-mono font-bold text-sky-700">{e.storeCode}</td>
                       <td className="px-4 py-3">
@@ -403,6 +486,7 @@ export default function OwnershipWalletPage() {
               </tbody>
             </table>
           </div>
+          <CrmTablePagination page={pagedLedger.page} pageSize={pagedLedger.pageSize} totalItems={pagedLedger.totalItems} onPageChange={setPage} onPageSizeChange={setPageSize} />
         </div>
       )}
 

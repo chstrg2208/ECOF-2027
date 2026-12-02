@@ -6,6 +6,14 @@ import {
   buildNewStoreAndCapTable,
   closeStoreShiftSlot,
 } from '../src/context/ecofWorkspaceActions.js';
+import {
+  convertMessageToTaskState,
+  createOpsTaskState,
+  togglePinNoteState,
+  updateOpsTaskStatusState,
+  updateStorePropertiesState,
+} from '../src/context/ecofOpsActions.js';
+import { exportRowsToCsv, paginateRows, sortRows } from '../src/utils/crmTableUtils.js';
 
 const M1_BASE = {
   cupsPerDay: 100,
@@ -188,4 +196,104 @@ test('closeStoreShiftSlot closes AFTERNOON shift, advances to EVENING, and rejec
 
   const emptyEvening = closeStoreShiftSlot(closed.nextState, 'M1-HCM-099', 'EVENING', 'Trần Nhật Minh');
   assert.equal(emptyEvening.ok, false);
+});
+
+test('crmTableUtils sorts, paginates, and builds BOM-prefixed CSV safely', () => {
+  const rows = [
+    { code: 'M1-02', cups: 48, note: 'A, B' },
+    { code: 'M1-01', cups: 120, note: 'OK' },
+    { code: 'M1-03', cups: 85, note: 'Quote "X"' },
+  ];
+  const sorted = sortRows(rows, { key: 'cups', dir: 'desc' });
+  assert.deepEqual(
+    sorted.map((r) => r.code),
+    ['M1-01', 'M1-03', 'M1-02'],
+  );
+
+  const page2 = paginateRows(sorted, 2, 2);
+  assert.equal(page2.items.length, 1);
+  assert.equal(page2.items[0].code, 'M1-02');
+  assert.equal(page2.startIndex, 3);
+  assert.equal(page2.totalPages, 2);
+
+  const csv = exportRowsToCsv(
+    'test.csv',
+    [
+      { header: 'STT', accessor: (_, i) => i + 1 },
+      { header: 'Mã', accessor: 'code' },
+      { header: 'Ghi chú', accessor: 'note' },
+    ],
+    sorted,
+  );
+  assert.equal(csv.startsWith('\uFEFF'), true);
+  assert.equal(csv.includes('"A, B"'), true);
+  assert.equal(csv.includes('"Quote ""X"""'), true);
+});
+
+test('inline store edit records propertyHistory and pin-note floats pinned items first', () => {
+  const { store } = buildNewStoreAndCapTable({
+    code: 'M1-HCM-055',
+    name: 'Xe Test CRM',
+    district: 'Quận 1',
+    storeFormat: 'M1_CART',
+    legalStage: 'CO_OWNED_ENTITY',
+    managerName: 'Nguyễn A',
+  });
+  const initialState = {
+    stores: [store],
+    propertyHistory: {},
+    auditLogs: [],
+    entityNotes: {
+      'M1-HCM-055': [
+        { id: 'n1', pinned: false, text: 'Note 1' },
+        { id: 'n2', pinned: false, text: 'Note 2' },
+      ],
+    },
+  };
+
+  const edited = updateStorePropertiesState(
+    initialState,
+    'M1-HCM-055',
+    { managerName: 'Trần B', avgCupsPerDay: 95 },
+    'Trương Chí Trung',
+  );
+  assert.equal(edited.ok, true);
+  assert.equal(edited.nextState.stores[0].managerName, 'Trần B');
+  assert.equal(edited.nextState.stores[0].avgCupsPerDay, 95);
+  assert.equal(edited.nextState.propertyHistory['M1-HCM-055'].length, 2);
+  assert.equal(edited.nextState.auditLogs.length, 1);
+
+  const pinnedState = togglePinNoteState(edited.nextState, 'M1-HCM-055', 'n2');
+  assert.equal(pinnedState.entityNotes['M1-HCM-055'][0].id, 'n2');
+  assert.equal(pinnedState.entityNotes['M1-HCM-055'][0].pinned, true);
+});
+
+test('ops tasks & CommHub convertMessageToTaskState extract tags and prevent duplicates', () => {
+  const baseState = {
+    opsTasks: [],
+    auditLogs: [],
+    commMessages: [
+      {
+        id: 'm1',
+        channel: 'dieu-hanh-chuoi',
+        authorName: 'Phạm Quốc Bảo',
+        text: 'Xe @M1-HCM-006 tuần này dưới 62 ly, xem @TK-2604 giúp.',
+        convertedTaskCode: null,
+      },
+    ],
+  };
+
+  const created = createOpsTaskState(baseState, { title: 'Kiểm tra VSATTP', storeCode: 'M1-HCM-006' }, 'Admin');
+  assert.equal(created.ok, true);
+  const doneTask = updateOpsTaskStatusState(created.nextState, created.nextState.opsTasks[0].id, 'COMPLETED', 'Admin');
+  assert.equal(doneTask.nextState.opsTasks[0].status, 'COMPLETED');
+
+  const conv = convertMessageToTaskState(doneTask.nextState, 'm1', { fullName: 'Trương Chí Trung' });
+  assert.equal(conv.ok, true);
+  assert.equal(conv.nextState.opsTasks[0].storeCode, 'M1-HCM-006');
+  assert.equal(conv.nextState.opsTasks[0].relatedEntityCode, 'TK-2604');
+  assert.equal(conv.nextState.commMessages[0].convertedTaskCode, conv.taskCode);
+
+  const dup = convertMessageToTaskState(conv.nextState, 'm1', { fullName: 'Trương Chí Trung' });
+  assert.equal(dup.ok, false);
 });

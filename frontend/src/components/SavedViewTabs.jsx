@@ -1,4 +1,5 @@
-import { FilterX, LayoutGrid, List, Search, X } from 'lucide-react';
+import { useState } from 'react';
+import { BookmarkPlus, Download, FilterX, LayoutGrid, List, Search, X } from 'lucide-react';
 
 export default function SavedViewTabs({
   views = [],
@@ -15,20 +16,40 @@ export default function SavedViewTabs({
   onResetFilters,
   resultCount,
   totalCount,
+  customViews = [],
+  activeCustomViewId,
+  onApplyCustomView,
+  onSaveCustomView,
+  onDeleteCustomView,
+  onExportCsv,
 }) {
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [viewName, setViewName] = useState('');
+
   const hasFilters = Array.isArray(filters) && filters.length > 0;
   const hasActiveFilterValue =
     Boolean(searchValue?.trim()) ||
-    (hasFilters && filters.some((f) => f.value && f.value !== 'ALL'));
-  const showToolbar = Boolean(onSearchChange || hasFilters || (Array.isArray(viewModes) && viewModes.length > 0));
+    (hasFilters && filters.some((f) => f.value && f.value !== 'ALL')) ||
+    Boolean(activeCustomViewId);
+  const showToolbar = Boolean(
+    onSearchChange || hasFilters || (Array.isArray(viewModes) && viewModes.length > 0) || onSaveCustomView || onExportCsv,
+  );
+
+  const handleConfirmSave = (e) => {
+    e.preventDefault();
+    if (!onSaveCustomView || !viewName.trim()) return;
+    onSaveCustomView(viewName.trim());
+    setViewName('');
+    setSaveOpen(false);
+  };
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-xs">
-      {views.length > 0 && (
+      {(views.length > 0 || customViews.length > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2.5 border-b border-slate-100">
           <div className="flex flex-wrap items-center gap-1 overflow-x-auto">
             {views.map((view) => {
-              const active = activeView === view.key;
+              const active = !activeCustomViewId && activeView === view.key;
               return (
                 <button
                   key={view.key}
@@ -51,6 +72,35 @@ export default function SavedViewTabs({
                     </span>
                   )}
                 </button>
+              );
+            })}
+
+            {customViews.map((cv) => {
+              const isCustomActive = activeCustomViewId === cv.id;
+              return (
+                <div key={cv.id} className="inline-flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => onApplyCustomView && onApplyCustomView(cv)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors ${
+                      isCustomActive
+                        ? 'border-emerald-600 text-emerald-700'
+                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-200'
+                    }`}
+                  >
+                    <span>{cv.label}</span>
+                  </button>
+                  {onDeleteCustomView && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteCustomView(cv.id)}
+                      aria-label={`Xóa view ${cv.label}`}
+                      className="mr-1 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -146,12 +196,35 @@ export default function SavedViewTabs({
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="relative flex flex-wrap items-center gap-2 shrink-0">
             {typeof resultCount === 'number' && typeof totalCount === 'number' && (
               <span className="num text-[11px] font-medium text-slate-500">
                 Hiển thị <strong className="text-slate-800">{resultCount}</strong> / {totalCount}
               </span>
             )}
+
+            {onSaveCustomView && (
+              <button
+                type="button"
+                onClick={() => setSaveOpen((s) => !s)}
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <BookmarkPlus className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="hidden sm:inline">+ Lưu View</span>
+              </button>
+            )}
+
+            {onExportCsv && (
+              <button
+                type="button"
+                onClick={onExportCsv}
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="w-3.5 h-3.5 text-sky-600" />
+                <span className="hidden sm:inline">Xuất CSV</span>
+              </button>
+            )}
+
             {(onResetFilters || hasActiveFilterValue) && (
               <button
                 type="button"
@@ -170,6 +243,31 @@ export default function SavedViewTabs({
                 <FilterX className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Đặt lại</span>
               </button>
+            )}
+
+            {saveOpen && onSaveCustomView && (
+              <form
+                onSubmit={handleConfirmSave}
+                className="absolute right-0 top-10 z-30 flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
+              >
+                <input
+                  type="text"
+                  autoFocus
+                  value={viewName}
+                  onChange={(e) => setViewName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setSaveOpen(false);
+                  }}
+                  placeholder="Tên view (VD: Xe Q1)"
+                  className="h-7 w-40 rounded-md border border-slate-200 px-2 text-xs focus:border-blue-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="h-7 rounded-md bg-slate-900 px-2.5 text-xs font-semibold text-white hover:bg-slate-800"
+                >
+                  Lưu
+                </button>
+              </form>
             )}
           </div>
         </div>

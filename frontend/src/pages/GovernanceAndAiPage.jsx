@@ -3,8 +3,10 @@ import { Check, Download, Eye, ShieldCheck, X } from 'lucide-react';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
 import AiAdvisorConsole from '../components/AiAdvisorConsole';
+import { CrmTablePagination, SortableTh } from '../components/CrmTableControls';
 import SavedViewTabs from '../components/SavedViewTabs';
 import SlideOverDrawer from '../components/SlideOverDrawer';
+import { exportRowsToCsv, paginateRows, sortRows } from '../utils/crmTableUtils';
 
 const REQUEST_TYPE_LABELS = {
   PNL_CLOSING: 'Chốt sổ P&L',
@@ -32,6 +34,9 @@ export default function GovernanceAndAiPage() {
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [checkerFilter, setCheckerFilter] = useState('ALL');
   const [auditGroupFilter, setAuditGroupFilter] = useState('ALL');
+  const [sortConfig, setSortConfig] = useState({ key: 'createdAt', dir: 'desc' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [drawerTicket, setDrawerTicket] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -69,9 +74,51 @@ export default function GovernanceAndAiPage() {
     setTypeFilter('ALL');
     setCheckerFilter('ALL');
     setAuditGroupFilter('ALL');
+    setPage(1);
+  };
+
+  const toggleSort = (key) => {
+    setSortConfig((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+    setPage(1);
   };
 
   const isApprovalView = view === 'pending' || view === 'all' || view === 'approved';
+  const sortedApprovals = sortRows(filteredApprovals, sortConfig);
+  const pagedApprovals = paginateRows(sortedApprovals, page, pageSize);
+
+  const handleExportCsv = () => {
+    if (isApprovalView) {
+      exportRowsToCsv(
+        'ecof-phe-duyet-maker-checker.csv',
+        [
+          { header: 'STT', accessor: (_, i) => i + 1 },
+          { header: 'Mã hồ sơ', accessor: 'code' },
+          { header: 'Cửa hàng', accessor: 'storeCode' },
+          { header: 'Loại hồ sơ', accessor: (r) => REQUEST_TYPE_LABELS[r.requestType] || r.requestType },
+          { header: 'Nội dung', accessor: 'title' },
+          { header: 'Maker', accessor: 'makerName' },
+          { header: 'Chứng từ', accessor: 'evidenceRef' },
+          { header: 'Trạng thái', accessor: (r) => APPROVAL_STATUS_LABELS[r.status] || r.status },
+        ],
+        sortedApprovals,
+      );
+      setToast({ ok: true, message: `Đã xuất ${sortedApprovals.length} hồ sơ phê duyệt ra file CSV.` });
+    } else if (view === 'audit') {
+      exportRowsToCsv(
+        'ecof-audit-log-hash.csv',
+        [
+          { header: 'STT', accessor: (_, i) => i + 1 },
+          { header: 'Thời gian', accessor: 'timestamp' },
+          { header: 'Người thực hiện', accessor: 'actor' },
+          { header: 'Hành động', accessor: 'action' },
+          { header: 'Chứng từ', accessor: 'evidenceRef' },
+          { header: 'SHA256', accessor: 'hash' },
+        ],
+        filteredLogs,
+      );
+      setToast({ ok: true, message: `Đã xuất ${filteredLogs.length} bản ghi Audit Log ra file CSV.` });
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -143,6 +190,7 @@ export default function GovernanceAndAiPage() {
               : []
         }
         onResetFilters={view === 'ai' ? undefined : resetFilters}
+        onExportCsv={view === 'ai' ? undefined : handleExportCsv}
         resultCount={isApprovalView ? filteredApprovals.length : view === 'audit' ? filteredLogs.length : undefined}
         totalCount={isApprovalView ? approvals.length : view === 'audit' ? auditLogs.length : undefined}
         searchValue={view === 'ai' ? null : search}
@@ -163,15 +211,15 @@ export default function GovernanceAndAiPage() {
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
                   <th className="w-10 px-3 py-3 text-center">#</th>
-                  <th className="px-4 py-3">Mã & Cửa hàng</th>
-                  <th className="px-4 py-3">Loại & Nội dung đề xuất</th>
-                  <th className="px-4 py-3">Maker & Chứng từ</th>
-                  <th className="px-4 py-3">Trạng thái</th>
+                  <SortableTh label="Mã & Cửa hàng" sortKey="code" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Loại & Nội dung đề xuất" sortKey="requestType" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Maker & Chứng từ" sortKey="makerName" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Trạng thái" sortKey="status" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
                   <th className="px-4 py-3 text-right">Xử lý</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredApprovals.length === 0 ? (
+                {pagedApprovals.items.length === 0 ? (
                   <tr>
                     <td colSpan="6" className="px-4 py-8 text-center text-xs text-slate-500">
                       Không có hồ sơ nào trong bộ lọc hiện tại.{' '}
@@ -188,12 +236,12 @@ export default function GovernanceAndAiPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredApprovals.map((item, idx) => {
+                  pagedApprovals.items.map((item, idx) => {
                     const isSelf = item.makerKey === activeProfile.key;
                     const isPending = item.status === 'PENDING';
                     return (
                       <tr key={item.id} onClick={() => setDrawerTicket(item)} className="cursor-pointer hover:bg-sky-50/40">
-                        <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                        <td className="num px-3 py-3 text-center text-slate-400">{pagedApprovals.startIndex + idx}</td>
                         <td className="px-4 py-3">
                           <div className="font-mono font-bold text-sky-700">{item.code}</div>
                           <div className="font-semibold text-slate-700">{item.storeCode}</div>
@@ -252,6 +300,7 @@ export default function GovernanceAndAiPage() {
               </tbody>
             </table>
           </div>
+          <CrmTablePagination page={pagedApprovals.page} pageSize={pagedApprovals.pageSize} totalItems={pagedApprovals.totalItems} onPageChange={setPage} onPageSizeChange={setPageSize} />
         </div>
       )}
 

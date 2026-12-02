@@ -5,8 +5,10 @@ import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
 import AcademyQuizAndCellModal from '../components/AcademyQuizAndCellModal';
+import { CrmTablePagination, SortableTh } from '../components/CrmTableControls';
 import SavedViewTabs from '../components/SavedViewTabs';
 import SlideOverDrawer from '../components/SlideOverDrawer';
+import { exportRowsToCsv, paginateRows, sortRows } from '../utils/crmTableUtils';
 
 const CELL_COLUMNS = [
   { key: 'MOTHER_STORE_CHECK', label: 'KIỂM TRA CỬA HÀNG MẸ' },
@@ -39,7 +41,7 @@ const TIER_LABELS = {
 
 export default function AcademyAndCellPage() {
   const { activeProfile } = useRoleDemo();
-  const { stores, staffAcademy, cellReplications, toggleCompetencySignOff, promoteStaffTier, advanceCellStage, submitAcademyQuizScore, createCellReplicationProposal } = useEcofWorkspace();
+  const { stores, staffAcademy, cellReplications, customSavedViews = {}, toggleCompetencySignOff, promoteStaffTier, advanceCellStage, submitAcademyQuizScore, createCellReplicationProposal, saveCustomView, deleteCustomView } = useEcofWorkspace();
 
   const [view, setView] = useState('cell-kanban');
   const [search, setSearch] = useState('');
@@ -50,6 +52,10 @@ export default function AcademyAndCellPage() {
   const [staffTierFilter, setStaffTierFilter] = useState('ALL');
   const [staffScoreFilter, setStaffScoreFilter] = useState('ALL');
   const [staffWalletFilter, setStaffWalletFilter] = useState('ALL');
+  const [activeCustomId, setActiveCustomId] = useState(null);
+  const [sortConfig, setSortConfig] = useState({ key: 'code', dir: 'asc' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [collapsedCols, setCollapsedCols] = useState({});
   const [selectedStaffId, setSelectedStaffId] = useState(staffAcademy[0]?.id || 'staff-01');
   const [drawerCard, setDrawerCard] = useState(null);
@@ -90,6 +96,54 @@ export default function AcademyAndCellPage() {
     setStaffTierFilter('ALL');
     setStaffScoreFilter('ALL');
     setStaffWalletFilter('ALL');
+    setActiveCustomId(null);
+    setPage(1);
+  };
+
+  const toggleSort = (key) => {
+    setSortConfig((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+    setPage(1);
+  };
+
+  const sortedCells = sortRows(filteredCells, sortConfig);
+  const pagedCells = paginateRows(sortedCells, page, pageSize);
+
+  const sortedStaff = sortRows(filteredStaff, sortConfig);
+  const pagedStaff = paginateRows(sortedStaff, page, pageSize);
+
+  const handleExportCsv = () => {
+    if (view === 'academy-matrix') {
+      exportRowsToCsv(
+        'ecof-academy-nhan-su.csv',
+        [
+          { header: 'STT', accessor: (_, i) => i + 1 },
+          { header: 'Họ và tên', accessor: 'fullName' },
+          { header: 'Cửa hàng', accessor: 'storeCode' },
+          { header: 'Cấp bậc', accessor: (r) => TIER_LABELS[r.tierCode] || r.tierCode },
+          { header: 'Số chứng chỉ (/8)', accessor: (r) => r.signedOff.filter(Boolean).length },
+          { header: 'Lương cứng (VNĐ)', accessor: 'salaryVnd' },
+          { header: 'Cổ phần (%)', accessor: 'equityPct' },
+        ],
+        sortedStaff,
+      );
+      setToast({ ok: true, message: `Đã xuất ${sortedStaff.length} hồ sơ nhân sự ra file CSV.` });
+    } else {
+      exportRowsToCsv(
+        'ecof-pipeline-nhan-ban.csv',
+        [
+          { header: 'STT', accessor: (_, i) => i + 1 },
+          { header: 'Mã hồ sơ', accessor: 'code' },
+          { header: 'Điểm mở mới', accessor: 'title' },
+          { header: 'Mô hình', accessor: (r) => FORMAT_LABELS[r.storeFormat] || r.storeFormat },
+          { header: 'Mentor', accessor: 'mentorName' },
+          { header: 'Kế nhiệm', accessor: 'successorName' },
+          { header: 'Vốn dự kiến (VNĐ)', accessor: 'capitalVnd' },
+          { header: 'Giai đoạn', accessor: (r) => STAGE_LABELS[r.stage] || r.stage },
+        ],
+        sortedCells,
+      );
+      setToast({ ok: true, message: `Đã xuất ${sortedCells.length} dự án nhân bản ra file CSV.` });
+    }
   };
 
   const selectedStaff = staffAcademy.find((s) => s.id === selectedStaffId) || staffAcademy[0];
@@ -124,7 +178,38 @@ export default function AcademyAndCellPage() {
           { key: 'competency-eval', label: 'Chấm Điểm 8 Năng Lực & Thăng Cấp' },
         ]}
         activeView={view === 'cell-list' ? 'cell-kanban' : view}
-        onSelectView={setView}
+        onSelectView={(k) => {
+          setView(k);
+          setActiveCustomId(null);
+          setPage(1);
+          setSortConfig({ key: k === 'academy-matrix' ? 'fullName' : 'code', dir: 'asc' });
+        }}
+        customViews={customSavedViews.academy || []}
+        activeCustomViewId={activeCustomId}
+        onApplyCustomView={(cv) => {
+          const s = cv.snapshot || {};
+          if (s.view) setView(s.view);
+          setCellFormatFilter(s.cellFormatFilter || 'ALL');
+          setCellStageFilter(s.cellStageFilter || 'ALL');
+          setStaffTierFilter(s.staffTierFilter || 'ALL');
+          setSearch(s.search || '');
+          setActiveCustomId(cv.id);
+          setPage(1);
+        }}
+        onSaveCustomView={
+          view === 'competency-eval'
+            ? undefined
+            : (name) => {
+                const res = saveCustomView('academy', name, { view, cellFormatFilter, cellStageFilter, staffTierFilter, search });
+                if (res.ok) setActiveCustomId(res.id);
+                setToast(res);
+              }
+        }
+        onDeleteCustomView={(id) => {
+          deleteCustomView('academy', id);
+          if (activeCustomId === id) setActiveCustomId(null);
+        }}
+        onExportCsv={view === 'competency-eval' ? undefined : handleExportCsv}
         viewModes={
           isCellView
             ? [
@@ -314,16 +399,16 @@ export default function AcademyAndCellPage() {
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
                   <th className="w-10 px-3 py-3 text-center">#</th>
-                  <th className="px-4 py-3">Mã</th>
-                  <th className="px-4 py-3">Điểm Mở Mới</th>
-                  <th className="px-4 py-3">Mentor</th>
-                  <th className="px-4 py-3">Kế Nhiệm</th>
-                  <th className="px-4 py-3 text-right">Vốn</th>
-                  <th className="px-4 py-3">Giai Đoạn</th>
+                  <SortableTh label="Mã" sortKey="code" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Điểm Mở Mới" sortKey="title" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Mentor" sortKey="mentorName" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Kế Nhiệm" sortKey="successorName" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Vốn" sortKey="capitalVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                  <SortableTh label="Giai Đoạn" sortKey="stage" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredCells.length === 0 ? (
+                {pagedCells.items.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="px-4 py-8 text-center text-xs text-slate-500">
                       Không có hồ sơ nhân bản khớp bộ lọc.{' '}
@@ -333,9 +418,9 @@ export default function AcademyAndCellPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredCells.map((c, idx) => (
+                  pagedCells.items.map((c, idx) => (
                     <tr key={c.id} onClick={() => setDrawerCard(c)} className="cursor-pointer hover:bg-sky-50/40">
-                      <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                      <td className="num px-3 py-3 text-center text-slate-400">{pagedCells.startIndex + idx}</td>
                       <td className="px-4 py-3 font-mono font-bold text-sky-700">{c.code}</td>
                       <td className="px-4 py-3">
                         <div className="font-semibold text-slate-900">{c.title}</div>
@@ -355,6 +440,7 @@ export default function AcademyAndCellPage() {
               </tbody>
             </table>
           </div>
+          <CrmTablePagination page={pagedCells.page} pageSize={pagedCells.pageSize} totalItems={pagedCells.totalItems} onPageChange={setPage} onPageSizeChange={setPageSize} />
         </div>
       )}
 
@@ -365,17 +451,17 @@ export default function AcademyAndCellPage() {
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                 <tr>
                   <th className="w-10 px-3 py-3 text-center">#</th>
-                  <th className="px-4 py-3">Nhân sự</th>
-                  <th className="px-4 py-3">Cửa hàng</th>
-                  <th className="px-4 py-3">Cấp bậc hiện tại</th>
+                  <SortableTh label="Nhân sự" sortKey="fullName" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Cửa hàng" sortKey="storeCode" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                  <SortableTh label="Cấp bậc hiện tại" sortKey="tierCode" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
                   <th className="px-4 py-3">Chứng chỉ 8 năng lực</th>
-                  <th className="px-4 py-3 text-right">Lương cứng</th>
-                  <th className="px-4 py-3 text-right">Cổ phần</th>
+                  <SortableTh label="Lương cứng" sortKey="salaryVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
+                  <SortableTh label="Cổ phần" sortKey="equityPct" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" align="right" />
                   <th className="px-4 py-3 text-right">Chấm điểm</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredStaff.length === 0 ? (
+                {pagedStaff.items.length === 0 ? (
                   <tr>
                     <td colSpan="8" className="px-4 py-8 text-center text-xs text-slate-500">
                       Không tìm thấy nhân sự khớp bộ lọc.{' '}
@@ -385,11 +471,11 @@ export default function AcademyAndCellPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredStaff.map((st, idx) => {
+                  pagedStaff.items.map((st, idx) => {
                     const count = st.signedOff.filter(Boolean).length;
                     return (
                       <tr key={st.id} className="hover:bg-slate-50">
-                        <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                        <td className="num px-3 py-3 text-center text-slate-400">{pagedStaff.startIndex + idx}</td>
                         <td className="px-4 py-3 font-semibold text-slate-900">
                           <div>{st.fullName}</div>
                           {st.quizScore !== undefined && (
@@ -433,6 +519,7 @@ export default function AcademyAndCellPage() {
             </tbody>
           </table>
           </div>
+          <CrmTablePagination page={pagedStaff.page} pageSize={pagedStaff.pageSize} totalItems={pagedStaff.totalItems} onPageChange={setPage} onPageSizeChange={setPageSize} />
         </div>
       )}
 

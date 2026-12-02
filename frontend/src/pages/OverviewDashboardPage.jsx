@@ -4,17 +4,20 @@ import { AlertTriangle, ArrowRight, BookOpen, Building2, CheckCircle2, Eye, Layo
 import { formatVnd } from '../services/ecofApi';
 import { useRoleDemo } from '../context/RoleDemoContext';
 import { useEcofWorkspace } from '../context/EcofWorkspaceContext';
+import ChainAnalyticsCharts from '../components/ChainAnalyticsCharts';
 import CreateStoreModal from '../components/CreateStoreModal';
+import { CrmTablePagination, SortableTh } from '../components/CrmTableControls';
 import SavedViewTabs from '../components/SavedViewTabs';
 import SlideOverDrawer from '../components/SlideOverDrawer';
 import StrategicKpiAndHoldingPanel from '../components/StrategicKpiAndHoldingPanel';
+import { exportRowsToCsv, paginateRows, sortRows } from '../utils/crmTableUtils';
 
 const FORMAT_LABELS = { M1_CART: 'M1 Xe Cà Phê', M2_KIOSK: 'M2 Micro Kiosk', M3_STORE: 'M3 Community Store' };
 const LEGAL_LABELS = { CO_OWNED_ENTITY: 'Pháp nhân đồng sở hữu', PROFIT_SHARING_PILOT: 'Thí điểm chia lợi nhuận' };
 
 export default function OverviewDashboardPage() {
   const { activeProfile, setActiveStoreCode } = useRoleDemo();
-  const { stores, approvals, inventory, cellReplications, staffAcademy, createStore } = useEcofWorkspace();
+  const { stores, approvals, inventory, cellReplications, staffAcademy, customSavedViews = {}, createStore, saveCustomView, deleteCustomView } = useEcofWorkspace();
 
   const [view, setView] = useState('all');
   const [viewMode, setViewMode] = useState('list');
@@ -22,6 +25,10 @@ export default function OverviewDashboardPage() {
   const [formatFilter, setFormatFilter] = useState('ALL');
   const [managerFilter, setManagerFilter] = useState('ALL');
   const [districtFilter, setDistrictFilter] = useState('ALL');
+  const [activeCustomId, setActiveCustomId] = useState(null);
+  const [sortConfig, setSortConfig] = useState({ key: 'accumulatedRevenueVnd', dir: 'desc' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [drawerStore, setDrawerStore] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -34,6 +41,13 @@ export default function OverviewDashboardPage() {
     setFormatFilter('ALL');
     setManagerFilter('ALL');
     setDistrictFilter('ALL');
+    setActiveCustomId(null);
+    setPage(1);
+  };
+
+  const toggleSort = (key) => {
+    setSortConfig((prev) => (prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+    setPage(1);
   };
 
   const filteredStores = stores.filter((s) => {
@@ -48,6 +62,29 @@ export default function OverviewDashboardPage() {
     if (districtFilter !== 'ALL' && s.district !== districtFilter) return false;
     return true;
   });
+
+  const sortedStores = sortRows(filteredStores, sortConfig);
+  const pagedStores = paginateRows(sortedStores, page, pageSize);
+  const liveDrawerStore = drawerStore ? stores.find((s) => s.code === drawerStore.code) || drawerStore : null;
+
+  const handleExportStores = () => {
+    exportRowsToCsv(
+      'ecof-danh-sach-cua-hang.csv',
+      [
+        { header: 'STT', accessor: (_, i) => i + 1 },
+        { header: 'Mã điểm bán', accessor: 'code' },
+        { header: 'Tên cửa hàng', accessor: 'name' },
+        { header: 'Khu vực', accessor: 'district' },
+        { header: 'Mô hình', accessor: (r) => FORMAT_LABELS[r.storeFormat] || r.storeFormat },
+        { header: 'Quản lý', accessor: 'managerName' },
+        { header: 'Ly/ngày', accessor: 'avgCupsPerDay' },
+        { header: 'Doanh thu tháng (VNĐ)', accessor: 'accumulatedRevenueVnd' },
+        { header: 'Quỹ dự phòng 30% (VNĐ)', accessor: 'reserveFundBalanceVnd' },
+      ],
+      sortedStores,
+    );
+    setToast({ ok: true, message: `Đã xuất ${sortedStores.length} điểm bán ra file CSV.` });
+  };
 
   const totalRevenue = stores.reduce((sum, s) => sum + s.accumulatedRevenueVnd, 0);
   const totalReserve = stores.reduce((sum, s) => sum + s.reserveFundBalanceVnd, 0);
@@ -129,10 +166,43 @@ export default function OverviewDashboardPage() {
         </div>
       </div>
 
+      {view !== 'roadmap36m' && (
+        <ChainAnalyticsCharts stores={stores} onSelectStore={(st) => setDrawerStore(st)} />
+      )}
+
       <SavedViewTabs
         views={views}
         activeView={view}
-        onSelectView={setView}
+        onSelectView={(k) => {
+          setView(k);
+          setActiveCustomId(null);
+          setPage(1);
+        }}
+        customViews={customSavedViews.dashboard || []}
+        activeCustomViewId={activeCustomId}
+        onApplyCustomView={(cv) => {
+          const s = cv.snapshot || {};
+          if (s.view) setView(s.view);
+          setFormatFilter(s.formatFilter || 'ALL');
+          setManagerFilter(s.managerFilter || 'ALL');
+          setDistrictFilter(s.districtFilter || 'ALL');
+          setSearch(s.search || '');
+          setActiveCustomId(cv.id);
+          setPage(1);
+        }}
+        onSaveCustomView={
+          view === 'roadmap36m'
+            ? undefined
+            : (name) => {
+                const res = saveCustomView('dashboard', name, { view, formatFilter, managerFilter, districtFilter, search });
+                if (res.ok) setActiveCustomId(res.id);
+                setToast(res);
+              }
+        }
+        onDeleteCustomView={(id) => {
+          deleteCustomView('dashboard', id);
+          if (activeCustomId === id) setActiveCustomId(null);
+        }}
         viewModes={
           view === 'roadmap36m'
             ? undefined
@@ -151,7 +221,7 @@ export default function OverviewDashboardPage() {
                   key: 'format',
                   label: 'Loại hình',
                   value: formatFilter,
-                  onChange: setFormatFilter,
+                  onChange: (v) => { setFormatFilter(v); setPage(1); },
                   options: [
                     { value: 'ALL', label: 'Tất cả' },
                     { value: 'M1_CART', label: 'M1 Xe Cà Phê' },
@@ -163,23 +233,24 @@ export default function OverviewDashboardPage() {
                   key: 'manager',
                   label: 'Quản lý',
                   value: managerFilter,
-                  onChange: setManagerFilter,
+                  onChange: (v) => { setManagerFilter(v); setPage(1); },
                   options: [{ value: 'ALL', label: 'Tất cả' }, ...uniqueManagers.map((m) => ({ value: m, label: m }))],
                 },
                 {
                   key: 'district',
                   label: 'Khu vực',
                   value: districtFilter,
-                  onChange: setDistrictFilter,
+                  onChange: (v) => { setDistrictFilter(v); setPage(1); },
                   options: [{ value: 'ALL', label: 'Tất cả' }, ...uniqueDistricts.map((d) => ({ value: d, label: d }))],
                 },
               ]
         }
+        onExportCsv={view === 'roadmap36m' ? undefined : handleExportStores}
         onResetFilters={resetFilters}
         resultCount={view === 'roadmap36m' ? undefined : filteredStores.length}
         totalCount={view === 'roadmap36m' ? undefined : stores.length}
         searchValue={view === 'roadmap36m' ? null : search}
-        onSearchChange={view === 'roadmap36m' ? null : setSearch}
+        onSearchChange={view === 'roadmap36m' ? null : (v) => { setSearch(v); setPage(1); }}
         searchPlaceholder="Tìm mã (M1-HCM-001), tên xe, quận..."
       />
 
@@ -194,18 +265,18 @@ export default function OverviewDashboardPage() {
                   <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
                     <tr>
                       <th className="w-10 px-3 py-3 text-center">#</th>
-                      <th className="px-4 py-3">Mã & Điểm Bán</th>
-                      <th className="px-3 py-3">Loại</th>
-                      <th className="px-3 py-3">Quản Lý</th>
-                      <th className="px-3 py-3 text-right">Ly/Ngày</th>
-                      <th className="px-3 py-3 text-right">Doanh Thu Tháng</th>
-                      <th className="px-3 py-3 text-right">Quỹ Dự Phòng 30%</th>
+                      <SortableTh label="Mã & Điểm Bán" sortKey="code" sortConfig={sortConfig} onSort={toggleSort} className="px-4 py-3" />
+                      <SortableTh label="Loại" sortKey="storeFormat" sortConfig={sortConfig} onSort={toggleSort} className="px-3 py-3" />
+                      <SortableTh label="Quản Lý" sortKey="managerName" sortConfig={sortConfig} onSort={toggleSort} className="px-3 py-3" />
+                      <SortableTh label="Ly/Ngày" sortKey="avgCupsPerDay" sortConfig={sortConfig} onSort={toggleSort} className="px-3 py-3" align="right" />
+                      <SortableTh label="Doanh Thu Tháng" sortKey="accumulatedRevenueVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-3 py-3" align="right" />
+                      <SortableTh label="Quỹ Dự Phòng 30%" sortKey="reserveFundBalanceVnd" sortConfig={sortConfig} onSort={toggleSort} className="px-3 py-3" align="right" />
                       <th className="px-3 py-3">Trạng Thái</th>
                       <th className="px-3 py-3 text-right">Xem</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredStores.length === 0 ? (
+                    {pagedStores.items.length === 0 ? (
                       <tr>
                         <td colSpan="9" className="px-4 py-8 text-center text-xs text-slate-500">
                           Không tìm thấy điểm bán khớp bộ lọc hiện tại.{' '}
@@ -222,7 +293,7 @@ export default function OverviewDashboardPage() {
                         </td>
                       </tr>
                     ) : (
-                      filteredStores.map((s, idx) => {
+                      pagedStores.items.map((s, idx) => {
                         const aboveBreakEven = s.avgCupsPerDay >= 62;
                         const pctBar = Math.min(100, Math.round((s.avgCupsPerDay / 165) * 100));
                         return (
@@ -231,7 +302,7 @@ export default function OverviewDashboardPage() {
                             onClick={() => setDrawerStore(s)}
                             className="cursor-pointer transition hover:bg-sky-50/50"
                           >
-                            <td className="num px-3 py-3 text-center text-slate-400">{idx + 1}</td>
+                            <td className="num px-3 py-3 text-center text-slate-400">{pagedStores.startIndex + idx}</td>
                             <td className="px-4 py-3">
                               <div className="font-mono text-[11px] font-bold text-sky-700">{s.code}</div>
                               <div className="font-semibold text-slate-900">{s.name}</div>
@@ -282,10 +353,11 @@ export default function OverviewDashboardPage() {
                   </tbody>
                 </table>
               </div>
+              <CrmTablePagination page={pagedStores.page} pageSize={pagedStores.pageSize} totalItems={pagedStores.totalItems} onPageChange={setPage} onPageSizeChange={setPageSize} />
             </div>
           ) : (
             <div className="xl:col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2 content-start">
-              {filteredStores.map((s) => {
+              {sortedStores.map((s) => {
                 const aboveBreakEven = s.avgCupsPerDay >= 62;
                 return (
                   <div
@@ -395,23 +467,24 @@ export default function OverviewDashboardPage() {
       />
 
       <SlideOverDrawer
-        open={Boolean(drawerStore)}
+        open={Boolean(liveDrawerStore)}
         onClose={() => setDrawerStore(null)}
-        title={drawerStore ? `${drawerStore.code} — ${drawerStore.name}` : ''}
-        subtitle={drawerStore ? `${drawerStore.district} · Quản lý: ${drawerStore.managerName}` : ''}
-        badge={drawerStore?.legalStage === 'CO_OWNED_ENTITY' ? 'Đồng sở hữu' : 'Pilot chia lời'}
-        entityKey={drawerStore?.code || ''}
-        summaryText="Bấm tab Dòng Hoạt Động hoặc Ghi Chú để xem nhật ký chốt ca, kiểm toán và thêm ghi chú vận hành trực tiếp cho cửa hàng này."
+        title={liveDrawerStore ? `${liveDrawerStore.code} — ${liveDrawerStore.name}` : ''}
+        subtitle={liveDrawerStore ? `${liveDrawerStore.district} · Quản lý: ${liveDrawerStore.managerName}` : ''}
+        badge={liveDrawerStore?.legalStage === 'CO_OWNED_ENTITY' ? 'Đồng sở hữu' : 'Pilot chia lời'}
+        entityKey={liveDrawerStore?.code || ''}
+        storeEditable={liveDrawerStore}
+        summaryText="Bấm tab Lịch Sử, Ghi Chú, Công Việc hoặc Chứng Từ để xem lịch sử sửa trường dữ liệu, giao việc và ghim hồ sơ pháp lý."
         fields={
-          drawerStore
+          liveDrawerStore
             ? [
-                { label: 'Loại hình cửa hàng', value: FORMAT_LABELS[drawerStore.storeFormat] },
-                { label: 'Vốn đầu tư ban đầu', value: formatVnd(drawerStore.investedCapitalVnd) },
-                { label: 'Định giá hiện tại', value: formatVnd(drawerStore.currentValuationVnd) },
-                { label: 'Quỹ dự phòng 30%', value: formatVnd(drawerStore.reserveFundBalanceVnd) },
-                { label: 'Sản lượng trung bình', value: `${drawerStore.avgCupsPerDay} ly/ngày (Hòa vốn: 62)` },
-                { label: 'Doanh thu lũy kế tháng', value: formatVnd(drawerStore.accumulatedRevenueVnd) },
-                { label: 'Quỹ lương cố định', value: formatVnd(drawerStore.laborCostVnd) },
+                { label: 'Loại hình cửa hàng', value: FORMAT_LABELS[liveDrawerStore.storeFormat] },
+                { label: 'Vốn đầu tư ban đầu', value: formatVnd(liveDrawerStore.investedCapitalVnd) },
+                { label: 'Định giá hiện tại', value: formatVnd(liveDrawerStore.currentValuationVnd) },
+                { label: 'Quỹ dự phòng 30%', value: formatVnd(liveDrawerStore.reserveFundBalanceVnd) },
+                { label: 'Sản lượng trung bình', value: `${liveDrawerStore.avgCupsPerDay} ly/ngày (Hòa vốn: 62)` },
+                { label: 'Doanh thu lũy kế tháng', value: formatVnd(liveDrawerStore.accumulatedRevenueVnd) },
+                { label: 'Quỹ lương cố định', value: formatVnd(liveDrawerStore.laborCostVnd) },
               ]
             : []
         }
